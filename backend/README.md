@@ -2,6 +2,8 @@
 
 FastAPI + Supabase. "Sah dulu, baru kerja."
 
+The SRS is the source of truth; the API contract lives at the repo root in `docs/api-contract.md`.
+
 ## Run locally
 
 ```bash
@@ -12,7 +14,7 @@ cp .env.example .env             # then fill in your Supabase keys
 uvicorn app.main:app --reload
 ```
 
-Open http://localhost:8000/docs for the interactive API docs.
+Open http://localhost:8000/docs for the interactive API docs. All routes are prefixed with `/api/v1`.
 
 ## Test
 
@@ -24,16 +26,24 @@ pytest
 
 ```
 app/
-  main.py            FastAPI app, CORS, routers
-  config.py          settings from .env
-  db.py              Supabase client (service_role, backend only)
-  models.py          JobFields, JobCard, required fields
-  services/extract.py  mock / real AI extractor
-  routers/mock.py    temporary sample job card for the frontend
-docs/API_CONTRACT.md shared contract with AI + frontend
-supabase/            schema.sql goes here (2 Dec)
+  main.py                  FastAPI app, CORS, /api/v1 prefix, error handlers
+  api/                     routers: health, rights, mock
+  core/                    config (incl. required fields), db, errors, legal_rights.yaml
+  schemas/                 JobFields, JobCard, AgreementStatus, RiskAssessment
+  services/                extract.py (extract_job_information), legal_routing.py
+  repositories/            Supabase-backed data access (from 2 Dec)
+migrations/                schema.sql goes here (2 Dec)
+../docs/api-contract.md    shared contract with AI + frontend
 tests/
 ```
+
+## Conventions
+
+- Money fields are `Decimal`, never `float`.
+- All errors return `{"detail": "message"}`.
+- Logs are structured JSON on stdout.
+- Required fields live in `app/core/config.py` (`required_fields`) — a product setting, not a legal rule.
+- Legal rights content lives in `app/core/legal_rights.yaml`; only entries with `verified: true` are served, and every rights response carries the disclaimer "General information, not legal advice."
 
 ## Security
 

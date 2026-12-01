@@ -1,0 +1,193 @@
+# Dah Janji — API Contract (v0.2, 1 Dec)
+
+The SRS is the source of truth; this contract mirrors it. Please read and reply in the group if anything should change. Once we agree, we all follow this.
+
+All routes are prefixed with **`/api/v1`**.
+
+---
+
+## Part A — For the AI teammate: `extract_job_information(text) -> JobFields`
+
+**Input:** one string. This is the chat / job post text, **already masked** by the backend (IC and bank numbers replaced with `[IC]` and `[BANK]`).
+
+**Output:** one JSON object with exactly these keys. Unknown = `null`. Never guess.
+
+| Field | Type | Example | Notes |
+|---|---|---|---|
+| `job_title` | string or null | `"Event crew for a wedding"` | Short, 1 line |
+| `job_description` | string or null | `"Setup, usher, and cleanup"` | |
+| `hiring_party` | string or null | `"Encik Faiz (Faiz Events)"` | Person or company giving the job |
+| `worker_name` | string or null | `"Aina"` | |
+| `work_date` | string or null | `"2026-12-13"` | **Always `YYYY-MM-DD`** |
+| `start_time` | string or null | `"08:00"` | **Always `HH:MM`** (24h) |
+| `end_time` | string or null | `"18:00"` | Same format |
+| `working_duration` | string or null | `"10 hours"` | Free text |
+| `work_location` | string or null | `"Dewan Seri Kembangan"` | |
+| `responsibilities` | string or null | `"Wear black shirt, arrive 7:45am"` | What the worker must do / bring |
+| `payment_amount` | number or null | `120` | **Number only, no `"RM"`, no commas.** Serialized as a string in JSON to stay exact |
+| `payment_unit` | one of `hour` `day` `week` `month` `job`, or null | `"day"` | `job` = fixed price for whole job |
+| `currency` | string | `"MYR"` | Always `"MYR"` for now |
+| `payment_method` | one of `bank_transfer` `cash` `ewallet` `other`, or null | `"bank_transfer"` | TNG / GrabPay / DuitNow QR = `ewallet` |
+| `payment_deadline` | string or null | `"2026-12-20"` | `YYYY-MM-DD`. Only if a real date can be worked out |
+| `additional_terms` | string or null | `"bayar lepas event"` | Original wording about payment or other terms |
+| `benefits` | string or null | `"Lunch provided"` | Meals, transport, insurance, etc. |
+| `source_quotes` | object | `{"payment_amount": "RM120 sehari"}` | Field name → short quote from the chat that supports it |
+| `uncertain_fields` | list of strings | `["payment_deadline"]` | Fields you filled but are not sure about |
+
+### Rules
+
+1. **If it is not in the text, return `null`. Never guess.** For example, "bayar lepas event" → `payment_deadline: null`, `additional_terms: "bayar lepas event"`.
+2. Money fields are handled as `Decimal` on the backend — never send floats with rounding artifacts (e.g. `120.00000001`).
+3. Return only JSON. No markdown, no explanation.
+4. Bahasa Melayu, English, Manglish, and mixed text must all work.
+5. Relative dates ("Sabtu ni", "next Friday") need a reference date. The backend will send today's date as a second argument later: `extract_job_information(text, today="2026-12-01")`.
+6. **Do not** calculate `missing_fields`. The backend does that.
+7. The backend validates your output with Pydantic. Wrong types (e.g. `"RM120"` in `payment_amount`) will be rejected.
+
+### Full example
+
+Input:
+```
+Hi Aina, Sabtu 13 Dis ada wedding kat Dewan Seri Kembangan. Crew 8am-6pm, RM120 sehari.
+Pakai baju hitam, datang 7.45. Bayar lepas event, transfer bank.
+```
+
+Output:
+```json
+{
+  "job_title": "Event crew for a wedding",
+  "job_description": "Setup, usher, and cleanup for a wedding reception",
+  "hiring_party": null,
+  "worker_name": "Aina",
+  "work_date": "2026-12-13",
+  "start_time": "08:00",
+  "end_time": "18:00",
+  "working_duration": "10 hours",
+  "work_location": "Dewan Seri Kembangan",
+  "responsibilities": "Wear black shirt, arrive 7:45am",
+  "payment_amount": 120,
+  "payment_unit": "day",
+  "currency": "MYR",
+  "payment_method": "bank_transfer",
+  "payment_deadline": null,
+  "additional_terms": "bayar lepas event",
+  "benefits": null,
+  "source_quotes": {"payment_amount": "RM120 sehari", "additional_terms": "Bayar lepas event"},
+  "uncertain_fields": []
+}
+```
+
+---
+
+## Part B — For the frontend teammate: the Job Card
+
+Every agreement endpoint returns this object.
+
+```json
+{
+  "agreement_id": "6b1f2c1e-4c1a-4f57-9a8e-2d3c5b7e9f10",
+  "version": 1,
+  "status": "draft",
+  "fields": { "...": "same JobFields object as Part A" },
+  "missing_fields": [],
+  "risk_assessment": {
+    "assessment_status": "no_warning_signs_identified",
+    "indicators": []
+  },
+  "confirm_url": null,
+  "created_at": "2026-12-01T14:30:00Z",
+  "confirmed_at": null
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `agreement_id` | UUID. Use in URLs like `/api/v1/agreements/{id}` |
+| `version` | Starts at 1. Goes up each time a change is accepted |
+| `status` | One of: `draft`, `awaiting_confirmation`, `confirmation_recorded`, `acknowledgement_submitted`, `revision_pending`, `cancelled` |
+| `fields` | The job details (Part A) |
+| `missing_fields` | Field names to highlight in red ("Belum dinyatakan") |
+| `risk_assessment` | Risk summary (below); replaces the old `scam_flags` |
+| `confirm_url` | Link to send to the hiring party. Only set when status is `awaiting_confirmation` |
+| `created_at`, `confirmed_at` | ISO 8601, UTC. Convert to Malaysia time for display |
+
+### Risk assessment
+
+```json
+{
+  "assessment_status": "warning_signs_detected",
+  "indicators": [
+    {
+      "type": "upfront_payment_request",
+      "explanation": "The hiring party asks the worker to pay before starting.",
+      "evidence": "\"Deposit RM50 dulu sebelum confirm\""
+    }
+  ]
+}
+```
+
+- `assessment_status` is one of `warning_signs_detected`, `more_information_required`, `no_warning_signs_identified`.
+- `indicators` is a list of `{type, explanation, evidence}` objects. Empty list when there is nothing to report.
+
+### Display tips
+
+- Money: show `payment_amount` as `RM120.00 / hari` using `payment_unit`.
+- Dates: show `2026-12-13` as `13 Dis 2026`.
+- Once `status` is `confirmation_recorded`, the card is **read-only**. Edits create a new version.
+
+### Required fields (used to compute `missing_fields`)
+
+`job_title`, `job_description`, `hiring_party`, `worker_name`, `work_date`, `start_time`, `end_time`, `work_location`, `payment_amount`, `payment_unit`, `payment_method`
+
+This list is configurable in `backend/app/core/config.py` (`required_fields`). It reflects what our product asks the worker to confirm before proceeding — it is **not** a claim about any law's mandatory terms.
+
+### Errors
+
+All errors use the same shape, `{"detail": "message"}`, with the usual HTTP codes (400, 401, 404, 422, 500, 503). Validation errors are collapsed into a single readable string, never FastAPI's default array.
+
+---
+
+## Part C — Legal rights routing
+
+`GET /api/v1/rights?is_citizen_pr=&worker_type=`
+
+- `is_citizen_pr`: `true` / `false` / omitted
+- `worker_type`: `per_job` / `part_time_employee` / omitted
+
+Routing is rule-based (no AI):
+
+| Condition | Routing result |
+|---|---|
+| `worker_type = part_time_employee` (any nationality) | `employment_act` |
+| `is_citizen_pr = true` **and** `worker_type = per_job` | `gig_workers_act` |
+| anything else (including unknown inputs) | `general` |
+
+Response:
+
+```json
+{
+  "routing": "gig_workers_act",
+  "rights": {
+    "law": "Gig Workers Act",
+    "title": "…",
+    "summary": "…",
+    "source_name": "…",
+    "source_url": "…",
+    "verified": false
+  },
+  "disclaimer": "General information, not legal advice."
+}
+```
+
+The rights content lives in `backend/app/core/legal_rights.yaml`. Entries are only served when their `verified` flag is `true`; every entry is currently `verified: false` with placeholder text until a teammate verifies each law against its official source. The disclaimer is always included.
+
+---
+
+## Available now
+
+- `GET /api/v1/health` → `{"status": "ok"}`
+- `GET /api/v1/ready` → `{"status": "ready"}`, or `503` `{"detail": "Supabase connection unavailable."}` when the database check fails
+- `GET /api/v1/rights` → legal routing (Part C)
+- `GET /api/v1/mock/job-card` → a sample Job Card so you can build the UI today
+
+Endpoints coming next (2–3 Dec): `POST /api/v1/inputs`, `GET /api/v1/agreements`, `GET /api/v1/agreements/{id}`, `PATCH /api/v1/agreements/{id}`, `POST /api/v1/agreements/{id}/confirmations`, `GET/POST /api/v1/confirm/{token}`.

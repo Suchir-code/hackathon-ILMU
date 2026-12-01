@@ -7,7 +7,7 @@ from functools import lru_cache
 
 from supabase import Client, create_client
 
-from app.config import get_settings
+from app.core.config import get_settings
 
 
 @lru_cache
@@ -16,3 +16,12 @@ def get_supabase() -> Client:
     if not s.supabase_url or not s.supabase_service_role_key:
         raise RuntimeError("SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY missing. Check your .env file.")
     return create_client(s.supabase_url, s.supabase_service_role_key)
+
+
+def check_supabase_connection() -> bool:
+    """Cheap connectivity check used by GET /api/v1/ready."""
+    try:
+        get_supabase().table("agreements").select("id", count="exact").limit(1).execute()
+    except Exception:
+        return False
+    return True

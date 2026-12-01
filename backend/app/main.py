@@ -1,12 +1,17 @@
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.config import get_settings
-from app.routers import mock
+from app.api import api_router
+from app.core.config import get_settings
+from app.core.errors import configure_logging, install_error_handlers
 
 settings = get_settings()
+configure_logging(logging.INFO)
+logger = logging.getLogger("dahjanji.main")
 
-app = FastAPI(title="Dah Janji API", version="0.1.0")
+app = FastAPI(title="Dah Janji API", version="0.2.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -16,10 +21,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+install_error_handlers(app)
 
-@app.get("/health")
-def health() -> dict:
-    return {"status": "ok"}
+app.include_router(api_router, prefix="/api/v1")
 
-
-app.include_router(mock.router)
+logger.info("startup complete")
