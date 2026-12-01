@@ -34,11 +34,25 @@ class AgreementStatus(str, Enum):
     cancelled = "cancelled"
 
 
+class AssessmentStatus(str, Enum):
+    warning_signs_detected = "warning_signs_detected"
+    more_information_required = "more_information_required"
+    no_warning_signs_identified = "no_warning_signs_identified"
+
+
+class RiskIndicator(BaseModel):
+    """One rule-based warning sign: what fired, why, and the quote behind it."""
+
+    type: str
+    explanation: str
+    evidence: Optional[str] = None
+
+
 class RiskAssessment(BaseModel):
     """Rule-based risk summary that replaces the old scam_flags list."""
 
-    assessment_status: str = "no_warning_signs_identified"  # warning_signs_detected | more_information_required | no_warning_signs_identified
-    indicators: list[dict] = Field(default_factory=list)   # [{type, explanation, evidence}]
+    assessment_status: AssessmentStatus = AssessmentStatus.no_warning_signs_identified
+    indicators: list[RiskIndicator] = Field(default_factory=list)
 
 
 class JobFields(BaseModel):

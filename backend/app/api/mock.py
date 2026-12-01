@@ -6,7 +6,13 @@ from uuid import uuid4
 
 from fastapi import APIRouter
 
-from app.schemas.models import AgreementStatus, JobCard, RiskAssessment, compute_missing_fields
+from app.schemas.models import (
+    AgreementStatus,
+    AssessmentStatus,
+    JobCard,
+    RiskAssessment,
+    compute_missing_fields,
+)
 from app.services.extract import mock_extract
 
 router = APIRouter(prefix="/mock", tags=["mock"])
@@ -22,7 +28,7 @@ def sample_job_card() -> JobCard:
         fields=fields,
         missing_fields=compute_missing_fields(fields),
         risk_assessment=RiskAssessment(
-            assessment_status="no_warning_signs_identified",
+            assessment_status=AssessmentStatus.no_warning_signs_identified,
             indicators=[],
         ),
         confirm_url=None,

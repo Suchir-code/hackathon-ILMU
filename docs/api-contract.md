@@ -126,8 +126,8 @@ Every agreement endpoint returns this object.
 }
 ```
 
-- `assessment_status` is one of `warning_signs_detected`, `more_information_required`, `no_warning_signs_identified`.
-- `indicators` is a list of `{type, explanation, evidence}` objects. Empty list when there is nothing to report.
+- `assessment_status` is one of `warning_signs_detected`, `more_information_required`, `no_warning_signs_identified` (default: `no_warning_signs_identified`). Any other value is rejected with 422.
+- `indicators` is a list of `{type, explanation, evidence}` objects; `explanation` is required, `evidence` is optional (null when there is no quote). Empty list when there is nothing to report. An indicator without `explanation` is rejected with 422.
 
 ### Display tips
 
