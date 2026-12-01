@@ -24,14 +24,11 @@ class Settings(BaseSettings):
         "job_title",
         "job_description",
         "hiring_party",
-        "worker_name",
         "work_date",
-        "start_time",
-        "end_time",
-        "work_location",
         "payment_amount",
         "payment_unit",
         "payment_method",
+        "payment_deadline",
     ]
 
     @property

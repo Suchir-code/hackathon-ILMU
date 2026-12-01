@@ -1,10 +1,9 @@
 """Rule-based legal routing. No AI, no guessing.
 
 Routes a worker profile to one of three buckets and returns the matching rights
-summary from core/legal_rights.yaml (only verified entries). Every response
-carries the same disclaimer: general information, not legal advice.
+items from core/legal_rights.yaml. Only verified items are served. Every
+response carries the same disclaimer: general information, not legal advice.
 """
-import logging
 from functools import lru_cache
 from pathlib import Path
 from typing import Optional
@@ -14,13 +13,9 @@ from pydantic import BaseModel
 
 from app.core.config import CORE_DIR
 
-logger = logging.getLogger("dahjanji.legal_routing")
-
 DISCLAIMER = "General information, not legal advice."
 
 LEGAL_RIGHTS_PATH = Path(CORE_DIR) / "legal_rights.yaml"
-
-VALID_WORKER_TYPES = ("per_job", "part_time_employee")
 
 
 class LegalRights(BaseModel):
@@ -34,12 +29,12 @@ class LegalRights(BaseModel):
 
 class LegalRoutingResult(BaseModel):
     routing: str                      # "gig_workers_act" | "employment_act" | "general"
-    rights: LegalRights
+    rights: list[LegalRights]         # only verified items
     disclaimer: str = DISCLAIMER
 
 
 @lru_cache
-def _load_rights_config() -> dict[str, dict]:
+def _load_rights_config() -> dict[str, list[dict]]:
     with LEGAL_RIGHTS_PATH.open(encoding="utf-8") as f:
         return yaml.safe_load(f) or {}
 
@@ -58,16 +53,11 @@ def route_law(is_citizen_pr: Optional[bool], worker_type: Optional[str]) -> str:
     return "general"
 
 
-def _rights_for(routing: str) -> LegalRights:
-    raw = _load_rights_config().get(routing)
-    if raw is None:
-        raise RuntimeError(f"No legal rights entry found for routing '{routing}'.")
-    return LegalRights.model_validate(raw)
+def _verified_rights_for(routing: str) -> list[LegalRights]:
+    items = _load_rights_config().get(routing, [])
+    return [LegalRights.model_validate(item) for item in items if item.get("verified") is True]
 
 
 def legal_routing(is_citizen_pr: Optional[bool], worker_type: Optional[str]) -> LegalRoutingResult:
     routing = route_law(is_citizen_pr, worker_type)
-    rights = _rights_for(routing)
-    if not rights.verified:
-        logger.info("legal_routing returned unverified entry routing=%s", routing)
-    return LegalRoutingResult(routing=routing, rights=rights)
+    return LegalRoutingResult(routing=routing, rights=_verified_rights_for(routing))

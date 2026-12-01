@@ -11,6 +11,10 @@ def test_empty_fields_reports_all_missing():
     from app.core.config import get_settings
 
     assert missing == get_settings().required_fields
+    # optional fields that must NOT be in the default required list
+    for optional in ("start_time", "end_time", "work_location", "worker_name",
+                     "responsibilities", "benefits"):
+        assert optional not in missing
 
 
 def test_blank_string_counts_as_missing():
@@ -35,13 +39,15 @@ def test_unknown_required_field_raises():
         compute_missing_fields(JobFields(), required=["not_a_real_field"])
 
 
-def test_complete_mock_fields_have_expected_missing():
+def test_mock_fields_have_expected_missing():
     from app.services.extract import mock_extract
 
+    # The mock leaves payment_deadline null; it is in the required list, and
+    # start_time / end_time / work_location are optional so they never appear.
     missing = compute_missing_fields(mock_extract(""))
-    # The mock leaves payment_deadline and benefits null, but those are not in
-    # the default required list; everything required is filled.
-    assert missing == []
+    assert missing == ["payment_deadline"]
+    for optional in ("start_time", "end_time", "work_location"):
+        assert optional not in missing
 
 
 def test_money_field_is_decimal_not_float():

@@ -1,11 +1,22 @@
 """Endpoint tests via TestClient."""
-from decimal import Decimal
+import importlib
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
 from app.main import app
 
+legal_routing_module = importlib.import_module("app.services.legal_routing")
+
 client = TestClient(app)
+
+FIXTURE_PATH = Path(__file__).parent / "fixtures" / "legal_rights.yaml"
+PRODUCTION_PATH = Path(legal_routing_module.__file__).parent.parent / "core" / "legal_rights.yaml"
+
+
+def _use_fixture_rights(monkeypatch):
+    monkeypatch.setattr(legal_routing_module, "LEGAL_RIGHTS_PATH", FIXTURE_PATH)
+    legal_routing_module._load_rights_config.cache_clear()
 
 
 def test_health():
@@ -45,8 +56,10 @@ def test_mock_job_card_shape():
     assert body["status"] == "draft"
     assert body["fields"]["payment_amount"] == "120"  # Decimal serialized as string
     assert body["fields"]["work_date"] == "2026-12-13"
+    # start_time etc. are optional fields now; the mock still fills them
     assert body["fields"]["start_time"] == "08:00:00"
-    assert body["missing_fields"] == []
+    # payment_deadline is now required and the mock leaves it null
+    assert body["missing_fields"] == ["payment_deadline"]
     # scam_flags is gone, replaced by risk_assessment
     assert "scam_flags" not in body
     assert body["risk_assessment"]["assessment_status"] == "no_warning_signs_identified"
@@ -71,29 +84,50 @@ def test_mock_job_card_uses_srs_field_names():
         assert old not in fields, f"legacy field {old} should be removed"
 
 
-def test_rights_citizen_per_job():
+def test_rights_citizen_per_job(monkeypatch):
+    _use_fixture_rights(monkeypatch)
     r = client.get("/api/v1/rights", params={"is_citizen_pr": "true", "worker_type": "per_job"})
     assert r.status_code == 200
     body = r.json()
     assert body["routing"] == "gig_workers_act"
     assert body["disclaimer"] == "General information, not legal advice."
-    assert body["rights"]["law"]
+    assert len(body["rights"]) == 1  # unverified fixture item filtered out
+    assert body["rights"][0]["verified"] is True
+    assert body["rights"][0]["law"] == "Gig Workers Act (test)"
 
 
-def test_rights_part_time_employee():
+def test_rights_part_time_employee(monkeypatch):
+    _use_fixture_rights(monkeypatch)
     for citizen in ("true", "false", None):
         params = {"worker_type": "part_time_employee"}
         if citizen is not None:
             params["is_citizen_pr"] = citizen
         r = client.get("/api/v1/rights", params=params)
         assert r.status_code == 200
-        assert r.json()["routing"] == "employment_act"
+        body = r.json()
+        assert body["routing"] == "employment_act"
+        assert body["rights"][0]["law"] == "Employment Act (test)"
 
 
-def test_rights_general_fallback():
+def test_rights_general_fallback(monkeypatch):
+    _use_fixture_rights(monkeypatch)
     r = client.get("/api/v1/rights")
     assert r.status_code == 200
-    assert r.json()["routing"] == "general"
+    body = r.json()
+    assert body["routing"] == "general"
+    assert body["rights"][0]["law"] == "General information (test)"
+
+
+def test_rights_unverified_production_yaml_returns_empty_rights(monkeypatch):
+    # Default (production) YAML has all verified: false -> rights must be [].
+    monkeypatch.setattr(legal_routing_module, "LEGAL_RIGHTS_PATH", PRODUCTION_PATH)
+    legal_routing_module._load_rights_config.cache_clear()
+    r = client.get("/api/v1/rights", params={"is_citizen_pr": "true", "worker_type": "per_job"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["routing"] == "gig_workers_act"
+    assert body["rights"] == []
+    assert body["disclaimer"] == "General information, not legal advice."
 
 
 def test_rights_invalid_worker_type_rejected():

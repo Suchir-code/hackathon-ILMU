@@ -137,7 +137,9 @@ Every agreement endpoint returns this object.
 
 ### Required fields (used to compute `missing_fields`)
 
-`job_title`, `job_description`, `hiring_party`, `worker_name`, `work_date`, `start_time`, `end_time`, `work_location`, `payment_amount`, `payment_unit`, `payment_method`
+`job_title`, `job_description`, `hiring_party`, `work_date`, `payment_amount`, `payment_unit`, `payment_method`, `payment_deadline`
+
+`start_time`, `end_time`, and `work_location` are optional fields — the extractor still fills them when present in the text, but they don't count toward `missing_fields`.
 
 This list is configurable in `backend/app/core/config.py` (`required_fields`). It reflects what our product asks the worker to confirm before proceeding — it is **not** a claim about any law's mandatory terms.
 
@@ -167,19 +169,21 @@ Response:
 ```json
 {
   "routing": "gig_workers_act",
-  "rights": {
-    "law": "Gig Workers Act",
-    "title": "…",
-    "summary": "…",
-    "source_name": "…",
-    "source_url": "…",
-    "verified": false
-  },
+  "rights": [
+    {
+      "law": "Gig Workers Act",
+      "title": "…",
+      "summary": "…",
+      "source_name": "…",
+      "source_url": "…",
+      "verified": true
+    }
+  ],
   "disclaimer": "General information, not legal advice."
 }
 ```
 
-The rights content lives in `backend/app/core/legal_rights.yaml`. Entries are only served when their `verified` flag is `true`; every entry is currently `verified: false` with placeholder text until a teammate verifies each law against its official source. The disclaimer is always included.
+The rights content lives in `backend/app/core/legal_rights.yaml`, where each routing key maps to a list of items. **Only items with `verified: true` are returned** — so `rights` is an empty list `[]` for now, since every item is a placeholder pending verification against its official source. The routing result and the disclaimer are always included.
 
 ---
 

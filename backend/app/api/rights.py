@@ -3,7 +3,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Query
 
-from app.services.legal_routing import VALID_WORKER_TYPES, legal_routing
+from app.services.legal_routing import legal_routing
 
 router = APIRouter(prefix="/rights", tags=["rights"])
 
