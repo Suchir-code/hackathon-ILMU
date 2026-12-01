@@ -3,7 +3,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Query
 
-from app.services.legal_routing import legal_routing
+from app.services.legal_routing import route_worker
 
 router = APIRouter(prefix="/rights", tags=["rights"])
 
@@ -13,5 +13,5 @@ def get_rights(
     is_citizen_pr: Optional[bool] = Query(default=None),
     worker_type: Optional[str] = Query(default=None, pattern="^(per_job|part_time_employee)$"),
 ) -> dict:
-    result = legal_routing(is_citizen_pr, worker_type)
+    result = route_worker(is_citizen_pr, worker_type)
     return result.model_dump()

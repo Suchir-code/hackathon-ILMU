@@ -5,22 +5,20 @@ Rules under test:
   citizen/PR + per_job          -> gig_workers_act
   anything else (incl. unknown) -> general
 """
-import importlib
 from pathlib import Path
 
 import pytest
 
-from app.services.legal_routing import DISCLAIMER, legal_routing, route_law
-
-legal_routing_module = importlib.import_module("app.services.legal_routing")
+from app.services import legal_routing
+from app.services.legal_routing import DISCLAIMER, route_law, route_worker
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "legal_rights.yaml"
-PRODUCTION_PATH = Path(legal_routing_module.__file__).parent.parent / "core" / "legal_rights.yaml"
+PRODUCTION_PATH = Path(legal_routing.__file__).parent.parent / "core" / "legal_rights.yaml"
 
 
 def _use_rights_file(monkeypatch, path):
-    monkeypatch.setattr(legal_routing_module, "LEGAL_RIGHTS_PATH", path)
-    legal_routing_module._load_rights_config.cache_clear()
+    monkeypatch.setattr(legal_routing, "LEGAL_RIGHTS_PATH", path)
+    legal_routing._load_rights_config.cache_clear()
 
 
 @pytest.fixture
@@ -28,7 +26,7 @@ def fixture_rights(monkeypatch):
     """Load the test YAML (with verified items) instead of the production one."""
     _use_rights_file(monkeypatch, FIXTURE_PATH)
     yield
-    legal_routing_module._load_rights_config.cache_clear()
+    legal_routing._load_rights_config.cache_clear()
 
 
 @pytest.fixture
@@ -36,7 +34,7 @@ def production_rights(monkeypatch):
     """Load the real production YAML (all items verified: false)."""
     _use_rights_file(monkeypatch, PRODUCTION_PATH)
     yield
-    legal_routing_module._load_rights_config.cache_clear()
+    legal_routing._load_rights_config.cache_clear()
 
 
 @pytest.mark.parametrize(
@@ -69,8 +67,8 @@ def test_route_law_all_combinations(is_citizen_pr, worker_type, expected):
         (None, None, "general"),
     ],
 )
-def test_legal_routing_result_shape(fixture_rights, is_citizen_pr, worker_type, expected_routing):
-    result = legal_routing(is_citizen_pr, worker_type)
+def test_route_worker_result_shape(fixture_rights, is_citizen_pr, worker_type, expected_routing):
+    result = route_worker(is_citizen_pr, worker_type)
     assert result.routing == expected_routing
     assert result.disclaimer == DISCLAIMER
     for item in result.rights:
@@ -86,7 +84,7 @@ def test_disclaimer_text():
 
 
 def test_only_verified_items_returned(fixture_rights):
-    result = legal_routing(True, "per_job")  # gig_workers_act
+    result = route_worker(True, "per_job")  # gig_workers_act
     assert len(result.rights) == 1  # the unverified gig item is filtered out
     assert result.rights[0].verified is True
     assert result.rights[0].law == "Gig Workers Act (test)"
@@ -96,14 +94,14 @@ def test_production_yaml_yields_no_rights_but_keeps_routing(production_rights):
     # The real config has all items verified: false, so rights must be empty
     # while routing and disclaimer are still returned.
     for citizen, wtype in [(True, "per_job"), (False, "part_time_employee"), (None, None)]:
-        result = legal_routing(citizen, wtype)
+        result = route_worker(citizen, wtype)
         assert result.routing in ("gig_workers_act", "employment_act", "general")
         assert result.rights == []
         assert result.disclaimer == DISCLAIMER
 
 
 def test_missing_yaml_key_yields_empty_rights(monkeypatch):
-    monkeypatch.setattr(legal_routing_module, "_load_rights_config", lambda: {})
-    result = legal_routing(True, "per_job")
+    monkeypatch.setattr(legal_routing, "_load_rights_config", lambda: {})
+    result = route_worker(True, "per_job")
     assert result.routing == "gig_workers_act"
     assert result.rights == []

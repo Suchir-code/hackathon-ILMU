@@ -58,6 +58,6 @@ def _verified_rights_for(routing: str) -> list[LegalRights]:
     return [LegalRights.model_validate(item) for item in items if item.get("verified") is True]
 
 
-def legal_routing(is_citizen_pr: Optional[bool], worker_type: Optional[str]) -> LegalRoutingResult:
+def route_worker(is_citizen_pr: Optional[bool], worker_type: Optional[str]) -> LegalRoutingResult:
     routing = route_law(is_citizen_pr, worker_type)
     return LegalRoutingResult(routing=routing, rights=_verified_rights_for(routing))

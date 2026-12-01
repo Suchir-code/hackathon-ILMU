@@ -1,22 +1,20 @@
 """Endpoint tests via TestClient."""
-import importlib
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
 from app.main import app
-
-legal_routing_module = importlib.import_module("app.services.legal_routing")
+from app.services import legal_routing
 
 client = TestClient(app)
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "legal_rights.yaml"
-PRODUCTION_PATH = Path(legal_routing_module.__file__).parent.parent / "core" / "legal_rights.yaml"
+PRODUCTION_PATH = Path(legal_routing.__file__).parent.parent / "core" / "legal_rights.yaml"
 
 
 def _use_fixture_rights(monkeypatch):
-    monkeypatch.setattr(legal_routing_module, "LEGAL_RIGHTS_PATH", FIXTURE_PATH)
-    legal_routing_module._load_rights_config.cache_clear()
+    monkeypatch.setattr(legal_routing, "LEGAL_RIGHTS_PATH", FIXTURE_PATH)
+    legal_routing._load_rights_config.cache_clear()
 
 
 def test_health():
@@ -120,8 +118,8 @@ def test_rights_general_fallback(monkeypatch):
 
 def test_rights_unverified_production_yaml_returns_empty_rights(monkeypatch):
     # Default (production) YAML has all verified: false -> rights must be [].
-    monkeypatch.setattr(legal_routing_module, "LEGAL_RIGHTS_PATH", PRODUCTION_PATH)
-    legal_routing_module._load_rights_config.cache_clear()
+    monkeypatch.setattr(legal_routing, "LEGAL_RIGHTS_PATH", PRODUCTION_PATH)
+    legal_routing._load_rights_config.cache_clear()
     r = client.get("/api/v1/rights", params={"is_citizen_pr": "true", "worker_type": "per_job"})
     assert r.status_code == 200
     body = r.json()

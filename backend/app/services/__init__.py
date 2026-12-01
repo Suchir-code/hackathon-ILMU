@@ -3,15 +3,16 @@ from app.services.legal_routing import (
     DISCLAIMER,
     LegalRights,
     LegalRoutingResult,
-    legal_routing,
     route_law,
+    route_worker,
 )
 
 __all__ = [
     "DISCLAIMER",
+    "LegalRights",
     "LegalRoutingResult",
     "extract_job_information",
-    "legal_routing",
     "mock_extract",
     "route_law",
+    "route_worker",
 ]
