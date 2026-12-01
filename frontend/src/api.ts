@@ -1,0 +1,274 @@
+import { createClient } from '@supabase/supabase-js';
+import { type Job, type Agreement, type Terms, type Comparison, empty, sample, updateSample, cents, money } from './model';
+
+export const demo = import.meta.env.VITE_DEMO_MODE !== 'false';
+const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
+const url = import.meta.env.VITE_SUPABASE_URL;
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+export const auth = url && key ? createClient(url, key) : null;
+
+async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+    const token = (await auth?.auth.getSession())?.data.session?.access_token;
+    const form = body instanceof FormData;
+    const r = await fetch(base + path, {
+        method,
+        headers: {
+            ...(!form ? {
+                'Content-Type': 'application/json'
+            } : {}),
+            ...(token ? {
+                Authorization: `Bearer ${token}`
+            } : {})
+        },
+        body: body === undefined ? undefined : form ? body : JSON.stringify(body),
+        signal: AbortSignal.timeout(30000)
+    });
+    if (!r.ok)
+        throw Error(`Request failed (${r.status}). Please retry or contact support.`);
+    return r.json() as Promise<T>;
+}
+
+const id = () => crypto.randomUUID();
+const now = () => new Date().toISOString();
+let records: Agreement[] = [];
+let links: Record<string, {
+    id: string;
+    version: string;
+    expires: number;
+}> = {};
+const get = (i: string) => {
+    const a = records.find(a => a.id === i);
+    if (!a)
+        throw Error('Agreement not found');
+    return a;
+};
+const clone = <T,>(v: T): T => structuredClone(v);
+const version = (terms: Terms, n: number) => ({
+    id: id(),
+    version_number: n,
+    terms: clone(terms),
+    created_at: now()
+});
+
+export const api = {
+
+    async analyse(text: string, file: File | null): Promise<Job> {
+        if (!demo) {
+            if (file) {
+                const f = new FormData();
+                f.append('file', file);
+                return request('/jobs/upload', 'POST', f);
+            }
+            return request('/jobs/analyse', 'POST', {
+                text
+            });
+        }
+        if (file || text !== sample)
+            throw Error('Demo only supports the supplied example. Live extraction requires the backend.');
+        return {
+            id: id(),
+            normalised_text: text,
+            terms: {
+                ...empty,
+                job_title: 'Event setup',
+                responsibilities: 'Setup event',
+                payment_amount: '150',
+                currency: 'MYR'
+            },
+            missing_fields: [
+                'hiring_party',
+                'work_date',
+                'working_duration',
+                'payment_deadline',
+                'payment_method'
+            ],
+            ambiguous_fields: [
+                'work_date',
+                'payment_deadline'
+            ],
+            source_references: {
+                payment_amount: 'Upah RM150',
+                job_title: 'setup event',
+                responsibilities: 'setup event',
+                work_date: 'Sabtu ni',
+                payment_deadline: 'nanti bayar'
+            },
+            risk: {
+                assessment_status: 'more_information_required',
+                risk_indicators: [
+                    {
+                        label: 'Hiring party unknown',
+                        explanation: 'The message does not identify the hiring party.'
+                    }
+                ],
+                explanation: 'Sample assessment only; no live scam analysis.'
+            }
+        };
+    },
+
+    async clarify(j: Job, language: string, mode: string, instructions: string): Promise<{
+        message: string;
+    }> {
+        if (!demo)
+            return request(`/jobs/${j.id}/clarification`, 'POST', {
+                language,
+                mode,
+                instructions,
+                terms: j.terms
+            });
+        return {
+            message: mode === 'negotiation' ? (language === 'ms' ? `Baik bos, boleh kita bincang semula? ${instructions} Terima kasih.` : `Could we discuss these terms? ${instructions} Thank you.`) : (language === 'ms' ? 'Baik bos, boleh sahkan waktu kerja dan tarikh bayaran? Terima kasih.' : 'Could you confirm the working hours and payment date? Thank you.')
+        };
+    },
+
+    async list(): Promise<Agreement[]> {
+        return demo ? clone(records) : request('/agreements');
+    },
+
+    async detail(i: string): Promise<Agreement> {
+        return demo ? clone(get(i)) : request(`/agreements/${i}`);
+    },
+
+    async create(j: Job): Promise<Agreement> {
+        if (!demo)
+            return request('/agreements', 'POST', {
+                submission_id: j.id,
+                terms: j.terms,
+                reviewed: true
+            });
+        const a: Agreement = {
+            id: id(),
+            status: 'draft',
+            versions: [
+                version(j.terms, 1)
+            ],
+            latest_confirmed_version_id: null,
+            received_amount: '0.00'
+        };
+        records.push(a);
+        return clone(a);
+    },
+
+    async link(i: string): Promise<{
+        token: string;
+    }> {
+        if (!demo)
+            return request(`/agreements/${i}/confirmation`, 'POST');
+        const a = get(i);
+        if (![
+            'draft',
+            'revision_pending',
+            'awaiting_confirmation'
+        ].includes(a.status))
+            throw Error('This version is already confirmed.');
+        const token = id();
+        links[token] = {
+            id: i,
+            version: a.versions.at(-1)!.id,
+            expires: Date.now() + 3600000
+        };
+        a.status = 'awaiting_confirmation';
+        return {
+            token
+        };
+    },
+
+    async publicGet(token: string): Promise<{
+        version: Agreement['versions'][number];
+    }> {
+        if (!demo)
+            return request(`/confirm/${token}`);
+        const l = links[token];
+        if (!l || l.expires < Date.now())
+            throw Error('Invalid or expired demo link.');
+        const a = get(l.id);
+        if (a.versions.at(-1)!.id !== l.version)
+            throw Error('Outdated link');
+        return {
+            version: clone(a.versions.at(-1)!)
+        };
+    },
+
+    async confirm(token: string, decision: string, comment: string) {
+        if (!demo)
+            return request(`/confirm/${token}`, 'POST', {
+                decision,
+                comment
+            });
+        await this.publicGet(token);
+        const l = links[token];
+        const a = get(l.id);
+        a.status = decision === 'acknowledge' ? 'confirmation_recorded' : 'revision_pending';
+        if (decision === 'acknowledge') {
+            a.latest_confirmed_version_id = l.version;
+            a.confirmation = {
+                method: 'demo platform',
+                confirmed_at: now(),
+                version_id: l.version
+            };
+        }
+        delete links[token];
+        return {};
+    },
+
+    async compare(i: string, text: string): Promise<Comparison> {
+        if (!demo)
+            return request(`/agreements/${i}/changes/analyse`, 'POST', {
+                text
+            });
+        const a = get(i);
+        const v = a.versions.find(v => v.id === a.latest_confirmed_version_id);
+        if (!v)
+            throw Error('Confirm an agreement first.');
+        if (text !== updateSample)
+            throw Error('Demo supports the supplied change example only.');
+        if (v.terms.payment_amount !== '150' || v.terms.working_duration !== '6')
+            throw Error('Demo requires RM150 and 6 hours.');
+        return {
+            original_version_id: v.id,
+            proposed_terms: {
+                ...v.terms,
+                payment_amount: '120',
+                working_duration: '9',
+                responsibilities: 'Setup and cleaning',
+                payment_deadline: 'Next month'
+            },
+            explanation: 'Sample: payment decreases by RM30 and duration increases by 3 hours.'
+        };
+    },
+
+    async revise(i: string, c: Comparison): Promise<Agreement> {
+        if (!demo)
+            return request(`/agreements/${i}/revisions`, 'POST', {
+                ...c,
+                reviewed: true
+            });
+        const a = get(i);
+        if (a.latest_confirmed_version_id !== c.original_version_id)
+            throw Error('Confirmed version changed.');
+        a.versions.push(version(c.proposed_terms, a.versions.length + 1));
+        a.status = 'revision_pending';
+        return clone(a);
+    },
+
+    async history(i: string): Promise<Agreement['versions']> {
+        return demo ? clone(get(i).versions) : request(`/agreements/${i}/versions`);
+    },
+
+    async payment(i: string, amount: string): Promise<Agreement> {
+        if (!demo)
+            return request(`/agreements/${i}/payments`, 'POST', {
+                received_amount: amount,
+                confirmed: true
+            });
+        const a = get(i);
+        const v = a.versions.find(v => v.id === a.latest_confirmed_version_id);
+        if (!v)
+            throw Error('Confirm agreement first');
+        const n = cents(amount);
+        if (n > cents(v.terms.payment_amount || '0'))
+            throw Error('Amount exceeds agreed payment');
+        a.received_amount = money(n);
+        return clone(a);
+    }
+};
