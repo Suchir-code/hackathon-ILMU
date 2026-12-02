@@ -1,0 +1,49 @@
+# Render Blueprint for the backend. Frontend is deployed on Vercel (see docs/deployment.md).
+# Secrets are declared with sync: false, so their values are entered in the Render
+# dashboard and never stored in git.
+services:
+  - type: web
+    name: dahjanji-backend
+    runtime: docker
+    dockerfilePath: ./infrastructure/docker/Dockerfile.backend
+    dockerContext: .
+    # Free instances sleep when idle (30-60 s cold start). Use "starter" for demo/test days.
+    plan: starter
+    region: singapore
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false # the Vercel URL, e.g. https://dahjanji.vercel.app
+      - key: FRONTEND_BASE_URL
+        sync: false
+      - key: USE_MOCK_AI
+        value: "true"
+      - key: ILMU_API_KEY
+        sync: false
+      - key: WHATSAPP_TOKEN
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: OCR_BASE_URL
+        sync: false
+      - key: OCR_API_KEY
+        sync: false
+      - key: OCR_MODEL
+        sync: false
+      - key: STT_BASE_URL
+        sync: false
+      - key: STT_API_KEY
+        sync: false
+      - key: STT_MODEL
+        sync: false
