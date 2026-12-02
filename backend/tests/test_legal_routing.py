@@ -106,7 +106,9 @@ def test_other_category_non_platform_is_general():
 
 def test_other_category_platform_is_gig():
     """Platform work routes to gig regardless of the category."""
-    assert route_law(True, "per_job", via_platform=True, service_category="other") == "gig_workers_act"
+    assert (
+        route_law(True, "per_job", via_platform=True, service_category="other") == "gig_workers_act"
+    )
 
 
 def test_non_platform_photographer_citizen_is_gig():
