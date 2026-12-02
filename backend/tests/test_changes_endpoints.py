@@ -427,3 +427,202 @@ def test_list_changes_missing_agreement_404(authed):
         mock_agreements.get_agreement_for_user.return_value = None
         r = client.get(f"/api/v1/agreements/{uuid.uuid4()}/changes", headers=_auth_header())
     assert r.status_code == 404
+
+
+# --- Multiple pending changes / stacked revisions ------------------------------
+
+
+def test_second_change_while_revision_pending_succeeds(authed):
+    """Already revision_pending: keep the status, still save the new pending
+    change — no transition needed."""
+    agreement_id = str(uuid.uuid4())
+    confirmed = _version_row(agreement_id)
+    with (
+        patch("app.api.changes.agreements_repo") as mock_agreements,
+        patch("app.api.changes.extract_job_information") as mock_extract,
+    ):
+        mock_agreements.get_agreement_for_user.return_value = _agreement_row(
+            agreement_id, status="revision_pending", confirmed_version=confirmed
+        )
+        mock_agreements.get_version_by_id.return_value = confirmed
+        mock_extract.return_value = _new_fields("120.00")
+        mock_agreements.create_change.return_value = _change_row(
+            agreement_id, [{"field": "payment_amount", "old": "150.00", "new": "120.00"}]
+        )
+        r = client.post(
+            f"/api/v1/agreements/{agreement_id}/changes/analyse",
+            headers=_auth_header(),
+            json={"text": "Bayaran jadi RM120 sehari"},
+        )
+
+    assert r.status_code == 200
+    assert r.json()["change_id"]
+    # The change WAS saved...
+    mock_agreements.create_change.assert_called_once()
+    # ...but no status update (already revision_pending).
+    mock_agreements.update_agreement.assert_not_called()
+
+
+def test_invalid_status_saves_nothing(authed):
+    """cancelled agreements can't move to revision_pending: 409, nothing saved."""
+    agreement_id = str(uuid.uuid4())
+    confirmed = _version_row(agreement_id)
+    with (
+        patch("app.api.changes.agreements_repo") as mock_agreements,
+        patch("app.api.changes.extract_job_information") as mock_extract,
+    ):
+        mock_agreements.get_agreement_for_user.return_value = _agreement_row(
+            agreement_id, status="cancelled", confirmed_version=confirmed
+        )
+        mock_agreements.get_version_by_id.return_value = confirmed
+        mock_extract.return_value = _new_fields("120.00")
+        r = client.post(
+            f"/api/v1/agreements/{agreement_id}/changes/analyse",
+            headers=_auth_header(),
+            json={"text": "Bayaran jadi RM120 sehari"},
+        )
+
+    assert r.status_code == 409
+    assert "cannot move to revision_pending" in r.json()["detail"]
+    mock_agreements.create_change.assert_not_called()
+    mock_agreements.update_agreement.assert_not_called()
+
+
+def test_accept_two_pending_changes_stacks_both(authed):
+    """Accept payment change, then hours change: the final version contains
+    BOTH, built on the intermediate accepted version; v1 stays locked."""
+    agreement_id = str(uuid.uuid4())
+    confirmed = _version_row(agreement_id, version_number=1, is_locked=True)
+
+    payment_change = _change_row(
+        agreement_id,
+        [{"field": "payment_amount", "type": "payment_decrease", "old": "150.00", "new": "120.00"}],
+    )
+    hours_change = _change_row(
+        agreement_id,
+        [
+            {
+                "field": "end_time",
+                "type": "working_hours_change",
+                "old": "12:00",
+                "new": "15:00",
+            }
+        ],
+    )
+    v2 = {
+        **confirmed,
+        "id": str(uuid.uuid4()),
+        "version_number": 2,
+        "is_locked": False,  # accepted, not yet confirmed
+        "payment_amount": "120.00",
+    }
+    v3 = {
+        **confirmed,
+        "id": str(uuid.uuid4()),
+        "version_number": 3,
+        "is_locked": False,
+        "payment_amount": "120.00",
+        "end_time": "15:00",
+    }
+
+    with patch("app.api.changes.agreements_repo") as mock_agreements:
+        # --- first accept: current_version_id == confirmed -> build on v1
+        mock_agreements.get_agreement_for_user.return_value = _agreement_row(
+            agreement_id, status="revision_pending", confirmed_version=confirmed
+        )
+        # current_version_id is still the confirmed version for accept #1.
+        mock_agreements.get_agreement_for_user.return_value["current_version_id"] = confirmed["id"]
+        mock_agreements.get_change_for_user.return_value = payment_change
+        mock_agreements.get_version_by_id.side_effect = lambda vid: (
+            confirmed if str(vid) == str(confirmed["id"]) else None
+        )
+        mock_agreements.create_version.return_value = v2
+        r1 = client.post(
+            f"/api/v1/agreements/{agreement_id}/revisions",
+            headers=_auth_header(),
+            json={"change_id": payment_change["id"], "decision": "accept"},
+        )
+        assert r1.status_code == 200
+        first_kwargs = mock_agreements.create_version.call_args.kwargs
+        assert first_kwargs["version_number"] == 2
+        assert first_kwargs["fields"]["payment_amount"] == "120.00"
+        assert first_kwargs["fields"]["end_time"] == "12:00"  # hours not yet applied
+
+        # --- second accept: current_version_id now v2 (newer, unlocked)
+        agreement_after = dict(mock_agreements.get_agreement_for_user.return_value)
+        agreement_after["current_version_id"] = v2["id"]
+        mock_agreements.get_agreement_for_user.return_value = agreement_after
+        mock_agreements.get_change_for_user.return_value = hours_change
+        mock_agreements.get_version_by_id.side_effect = lambda vid: (
+            confirmed if str(vid) == str(confirmed["id"]) else v2
+        )
+        mock_agreements.create_version.return_value = v3
+        r2 = client.post(
+            f"/api/v1/agreements/{agreement_id}/revisions",
+            headers=_auth_header(),
+            json={"change_id": hours_change["id"], "decision": "accept"},
+        )
+        assert r2.status_code == 200
+        second_kwargs = mock_agreements.create_version.call_args.kwargs
+        assert second_kwargs["version_number"] == 3
+        # BOTH changes present: payment from v2, hours from the new change.
+        assert second_kwargs["fields"]["payment_amount"] == "120.00"
+        assert second_kwargs["fields"]["end_time"] == "15:00"
+        assert second_kwargs["is_locked"] is False
+        # The confirmed v1 was never the create target and never re-locked.
+        calls = [c.kwargs["version_number"] for c in mock_agreements.create_version.call_args_list]
+        assert calls == [2, 3]
+        mock_agreements.lock_version.assert_not_called()
+
+
+def test_accept_builds_on_confirmed_when_current_is_locked(authed):
+    """If the current version is LOCKED (a confirmed one), build on it —
+    never on something that shouldn't be modified."""
+    agreement_id = str(uuid.uuid4())
+    confirmed = _version_row(agreement_id, version_number=1, is_locked=True)
+    change = _change_row(
+        agreement_id, [{"field": "payment_amount", "old": "150.00", "new": "120.00"}]
+    )
+    v2 = {**confirmed, "id": str(uuid.uuid4()), "version_number": 2}
+    with patch("app.api.changes.agreements_repo") as mock_agreements:
+        agreement = _agreement_row(
+            agreement_id, status="revision_pending", confirmed_version=confirmed
+        )
+        agreement["current_version_id"] = confirmed["id"]  # current == confirmed
+        mock_agreements.get_agreement_for_user.return_value = agreement
+        mock_agreements.get_change_for_user.return_value = change
+        mock_agreements.get_version_by_id.return_value = confirmed
+        mock_agreements.create_version.return_value = v2
+        r = client.post(
+            f"/api/v1/agreements/{agreement_id}/revisions",
+            headers=_auth_header(),
+            json={"change_id": change["id"], "decision": "accept"},
+        )
+    assert r.status_code == 200
+    assert mock_agreements.create_version.call_args.kwargs["version_number"] == 2
+
+
+def test_accept_builds_on_confirmed_when_current_is_confirmed(authed):
+    """current == confirmed (locked): build directly on it."""
+    agreement_id = str(uuid.uuid4())
+    confirmed = _version_row(agreement_id, version_number=1, is_locked=True)
+    change = _change_row(
+        agreement_id, [{"field": "payment_amount", "old": "150.00", "new": "120.00"}]
+    )
+    v2 = {**confirmed, "id": str(uuid.uuid4()), "version_number": 2}
+    with patch("app.api.changes.agreements_repo") as mock_agreements:
+        agreement = _agreement_row(
+            agreement_id, status="revision_pending", confirmed_version=confirmed
+        )
+        agreement["current_version_id"] = confirmed["id"]
+        mock_agreements.get_agreement_for_user.return_value = agreement
+        mock_agreements.get_change_for_user.return_value = change
+        mock_agreements.get_version_by_id.return_value = confirmed
+        mock_agreements.create_version.return_value = v2
+        r = client.post(
+            f"/api/v1/agreements/{agreement_id}/revisions",
+            headers=_auth_header(),
+            json={"change_id": change["id"], "decision": "accept"},
+        )
+    assert r.status_code == 200
+    assert mock_agreements.create_version.call_args.kwargs["version_number"] == 2

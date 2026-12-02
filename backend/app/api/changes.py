@@ -136,27 +136,36 @@ def analyse_changes(
         logger.info("changes_analysed agreement_id=%s changes=0", agreement_id)
         return AnalyseChangesResponse(change_id=None, changes=[], message=_NO_CHANGES_MESSAGE)
 
+    # Validate the status transition BEFORE saving anything. Already in
+    # revision_pending? Stay there — a second pending change is fine. Any
+    # other invalid transition -> 409 and nothing is saved.
+    current_status = AgreementStatus(agreement["status"])
+    if current_status != AgreementStatus.revision_pending:
+        try:
+            validate_transition(current_status, AgreementStatus.revision_pending)
+        except InvalidTransition:
+            status_name = agreement["status"]
+            raise HTTPException(
+                status_code=409,
+                detail=f"Agreement in status '{status_name}' cannot move to revision_pending.",
+            ) from None
+
     record = agreements_repo.create_change(
         agreement_id=agreement_id,
         original_version_id=UUID(confirmed_version_id),
         changed_fields=changes,
         explanation=None,
     )
-    try:
-        validate_transition(AgreementStatus(agreement["status"]), AgreementStatus.revision_pending)
-    except InvalidTransition:
-        raise HTTPException(
-            status_code=409,
-            detail=f"Agreement in status '{agreement['status']}' cannot move to revision_pending.",
-        ) from None
-    agreements_repo.update_agreement(
-        agreement_id, uid, updates={"status": AgreementStatus.revision_pending.value}
-    )
+    if current_status != AgreementStatus.revision_pending:
+        agreements_repo.update_agreement(
+            agreement_id, uid, updates={"status": AgreementStatus.revision_pending.value}
+        )
     logger.info(
-        "changes_analysed agreement_id=%s change_id=%s changes=%d",
+        "changes_analysed agreement_id=%s change_id=%s changes=%d status=%s",
         agreement_id,
         record["id"],
         len(changes),
+        current_status.value,
     )
     return AnalyseChangesResponse(
         change_id=UUID(record["id"]),
@@ -189,13 +198,31 @@ def decide_revision(
         confirmed_version = agreements_repo.get_version_by_id(UUID(confirmed_version_id))
         if confirmed_version is None:
             raise HTTPException(status_code=409, detail=NO_CONFIRMED_VERSION_DETAIL)
-        confirmed_fields = _version_to_fields(confirmed_version)
 
-        # New version = latest confirmed fields + the accepted new values,
-        # serialised through the model so Decimals/dates/times are JSON-safe.
-        merged = _change_wire_to_fields(confirmed_fields, change.get("changed_fields") or [])
+        # Build on the CURRENT version when it is a previously accepted,
+        # not-yet-confirmed revision (newer than the confirmed one and still
+        # unlocked) — that way accepting two pending changes in a row keeps
+        # both. Otherwise build on the latest confirmed version. The change's
+        # comparison baseline (old values) always stays the confirmed version.
+        base_version = confirmed_version
+        current_version_id = agreement.get("current_version_id")
+        if current_version_id and str(current_version_id) != str(confirmed_version_id):
+            current_version = agreements_repo.get_version_by_id(UUID(current_version_id))
+            if (
+                current_version is not None
+                and not current_version.get("is_locked")
+                and (current_version.get("version_number") or 0)
+                > (confirmed_version.get("version_number") or 0)
+            ):
+                base_version = current_version
+
+        base_fields = _version_to_fields(base_version)
+
+        # New version = base fields + the accepted new values, serialised
+        # through the model so Decimals/dates/times are JSON-safe.
+        merged = _change_wire_to_fields(base_fields, change.get("changed_fields") or [])
         merged_fields = JobFields.model_validate(merged)
-        new_version_number = (confirmed_version.get("version_number") or 0) + 1
+        new_version_number = (base_version.get("version_number") or 0) + 1
         new_version = agreements_repo.create_version(
             agreement_id=agreement_id,
             version_number=new_version_number,
