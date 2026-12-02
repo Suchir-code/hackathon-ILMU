@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { auth, demo } from './api';
@@ -16,36 +17,120 @@ import { ChangeComparison } from './pages/ChangeComparison';
 import { AgreementHistory } from './pages/AgreementHistory';
 import { PaymentDashboard } from './pages/PaymentDashboard';
 import { Resources } from './pages/Resources';
+
 export default function App() {
-  const [lang, setLang] = useState('ms'), [session, setSession] = useState(false), [job, J] = useState<Job | null>(null);
+  const [lang, setLang] = useState(
+    () => localStorage.getItem('dah-janji-language') === 'en'
+      ? 'en'
+      : 'ms'
+  );
+
+  const [session, setSession] = useState(false);
+  const [job, J] = useState<Job | null>(null);
+
+  const t = (m: string, e: string) =>
+    lang === 'ms' ? m : e;
+
+  useEffect(() => {
+    localStorage.setItem('dah-janji-language', lang);
+    document.documentElement.lang = lang;
+  }, [lang]);
+
   useEffect(() => {
     if (auth && !demo) {
-      auth.auth.getSession().then(r => setSession(!!r.data.session));
-      const { data } = auth.auth.onAuthStateChange((_e, s) => setSession(!!s));
-      return () => data.subscription.unsubscribe()
+      auth.auth.getSession().then(
+        r => setSession(!!r.data.session)
+      );
+
+      const { data } = auth.auth.onAuthStateChange(
+        (_e, s) => setSession(!!s)
+      );
+
+      return () => data.subscription.unsubscribe();
     }
   }, []);
-  const guard = (node: React.ReactNode) => session ? node : <Navigate to="/login" />;
-  return <C.Provider value={{ lang, setLang, session, setSession }}>
-    <Navbar onSignOut={() => J(null)} />
-    {demo && <div className="demo">DEMO MODE · simulated responses · do not submit real personal information</div>}
-    <main>
-      <Routes>
-        <Route path="/" element={<Landing />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/dashboard" element={guard(<Dashboard />)} />
-        <Route path="/jobs/new" element={guard(<JobSubmission onJob={J} />)} />
-        <Route path="/jobs/review" element={guard(<JobReview job={job} onJob={J} />)} />
-        <Route path="/agreements/:id" element={guard(<AgreementDetail />)} />
-        <Route path="/agreements/:id/changes" element={guard(<ChangeComparison />)} />
-        <Route path="/agreements/:id/history" element={guard(<AgreementHistory />)} />
-        <Route path="/agreements/:id/payments" element={guard(<PaymentDashboard />)} />
-        <Route path="/confirm/:token" element={<EmployerConfirmation />} />
-        <Route path="/resources" element={<Resources />} />
-        <Route path="*" element={<Navigate to="/" />} />
-      </Routes>
-    </main>
-    <footer>Dah Janji · Before work. During work. Until payment.</footer>
-  </C.Provider>
+
+  const guard = (node: React.ReactNode) =>
+    session ? node : <Navigate to="/login" />;
+
+  return (
+    <C.Provider value={{ lang, setLang, session, setSession }}>
+
+      <Navbar onSignOut={() => J(null)} />
+
+      {demo && (
+        <div className="demo">
+          {t(
+            'MOD DEMONSTRASI · Respons simulasi · Jangan masukkan maklumat peribadi sebenar',
+            'DEMO MODE · Simulated responses · Do not submit real personal information'
+          )}
+        </div>
+      )}
+
+      <main>
+        <Routes>
+          <Route path="/" element={<Landing />} />
+
+          <Route path="/login" element={<Login />} />
+
+          <Route path="/register" element={<Register />} />
+
+          <Route
+            path="/dashboard"
+            element={guard(<Dashboard />)}
+          />
+
+          <Route
+            path="/jobs/new"
+            element={guard(<JobSubmission onJob={J} />)}
+          />
+
+          <Route
+            path="/jobs/review"
+            element={guard(<JobReview job={job} onJob={J} />)}
+          />
+
+          <Route
+            path="/agreements/:id"
+            element={guard(<AgreementDetail />)}
+          />
+
+          <Route
+            path="/agreements/:id/changes"
+            element={guard(<ChangeComparison />)}
+          />
+
+          <Route
+            path="/agreements/:id/history"
+            element={guard(<AgreementHistory />)}
+          />
+
+          <Route
+            path="/agreements/:id/payments"
+            element={guard(<PaymentDashboard />)}
+          />
+
+          <Route
+            path="/confirm/:token"
+            element={<EmployerConfirmation />}
+          />
+
+          <Route
+            path="/resources"
+            element={<Resources />}
+          />
+
+          <Route path="*" element={<Navigate to="/" />} />
+        </Routes>
+      </main>
+
+      <footer>
+        Dah Janji · {t(
+          'Sebelum kerja. Semasa kerja. Sehingga bayaran diterima.',
+          'Before work. During work. Until payment.'
+        )}
+      </footer>
+
+    </C.Provider>
+  );
 }
