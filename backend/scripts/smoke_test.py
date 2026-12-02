@@ -292,6 +292,53 @@ def main() -> int:
         ok = numbers == sorted(numbers, reverse=True) and numbers[0] >= 1
         _step("  -> versions newest first", 200, ok)
 
+    # 18. profile: PATCH /me then GET /rights with auth (profile fallback)
+    r = httpx.patch(
+        f"{BASE_URL}/api/v1/me",
+        headers=auth,
+        json={"display_name": "Aina Smoke", "is_citizen_pr": True, "worker_type": "per_job",
+              "via_platform": True, "work_region": "peninsular_labuan"},
+        timeout=15,
+    )
+    _expect("PATCH /api/v1/me", r, 200)
+    r = httpx.get(f"{BASE_URL}/api/v1/rights", headers=auth, timeout=15)
+    _expect("GET /api/v1/rights (authed)", r, 200)
+    if r.status_code == 200:
+        ok = r.json()["routing"] == "gig_workers_act" and r.json()["reason"]
+        _step("  -> profile routes to gig_workers_act", 200, ok)
+
+    # 19. payments: partial then full payment on the confirmed agreement
+    r = httpx.get(f"{BASE_URL}/api/v1/agreements/{agreement_id}/payments", headers=auth, timeout=15)
+    if _expect("GET /agreements/{id}/payments", r, 200):
+        expected = r.json()["expected_amount"]
+        if r.json().get("payment_status") != "paid":
+            r = httpx.post(
+                f"{BASE_URL}/api/v1/agreements/{agreement_id}/payments",
+                headers=auth,
+                json={"amount_received": "50.00", "note": "partial"},
+                timeout=15,
+            )
+            if _expect("POST /agreements/{id}/payments (partial)", r, 200):
+                ok = r.json()["payment_status"] in ("partially_paid", "overdue")
+                _step("  -> partial payment recorded", 200, ok)
+
+            r = httpx.get(f"{BASE_URL}/api/v1/payments/outstanding", headers=auth, timeout=15)
+            _expect("GET /payments/outstanding", r, 200)
+            if r.status_code == 200:
+                ok = any(str(a["agreement_id"]) == agreement_id for a in r.json())
+                _step("  -> agreement in outstanding list", 200, ok)
+
+            # full payment: whatever is still outstanding
+            r = httpx.post(
+                f"{BASE_URL}/api/v1/agreements/{agreement_id}/payments",
+                headers=auth,
+                json={"amount_received": expected},
+                timeout=15,
+            )
+            if _expect("POST /agreements/{id}/payments (full)", r, 200):
+                ok = r.json()["payment_status"] == "paid"
+                _step("  -> fully paid", 200, ok)
+
     return _finish()
 
 

@@ -1,0 +1,20 @@
+[
+  {
+    "agreement_id": "6b1f2c1e-4c1a-4f57-9a8e-2d3c5b7e9f10",
+    "job_title": "Event crew for a wedding",
+    "expected_amount": "120.00",
+    "received_amount": "0.00",
+    "outstanding_amount": "120.00",
+    "payment_deadline": "2026-12-01",
+    "payment_status": "overdue"
+  },
+  {
+    "agreement_id": "8a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d",
+    "job_title": "Photographer for birthday party",
+    "expected_amount": "150.00",
+    "received_amount": "50.00",
+    "outstanding_amount": "100.00",
+    "payment_deadline": "2026-12-10",
+    "payment_status": "partially_paid"
+  }
+]
