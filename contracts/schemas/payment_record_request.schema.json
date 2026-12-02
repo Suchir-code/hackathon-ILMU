@@ -1,0 +1,35 @@
+{
+  "description": "POST /agreements/{id}/payments \u2014 the worker confirms money received\n(FR-042). A screenshot alone never marks payment as received.",
+  "properties": {
+    "amount_received": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "title": "Amount Received"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "maxLength": 500,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Note"
+    }
+  },
+  "required": [
+    "amount_received"
+  ],
+  "title": "RecordPaymentRequest",
+  "type": "object"
+}

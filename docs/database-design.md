@@ -9,7 +9,7 @@ everywhere; timestamps are `timestamptz` (UTC).
 
 | Table | Purpose |
 |---|---|
-| `users` | App profile for each auth user (1:1 with `auth.users`). Holds display name, email (nullable for phone-only sign-ups, unique when present), preferred language, and the legal-routing inputs `is_citizen_pr` and `worker_type`. |
+| `users` | App profile for each auth user (1:1 with `auth.users`). Holds display name, email (nullable for phone-only sign-ups, unique when present), preferred language, and the legal-routing inputs `is_citizen_pr`, `worker_type`, `via_platform`, `service_category` (Act 872 Schedule), and `work_region` (Peninsular/Labuan, Sabah, Sarawak — see `002_profile_routing.sql`). |
 | `job_submissions` | One raw job post / chat the worker submitted. `normalised_text` holds the **masked** text only (IC and bank numbers replaced with `[IC]` / `[BANK]`). `source_type`: text, image, audio, whatsapp. |
 | `agreements` | The worker's agreement and its lifecycle state (`draft` → `awaiting_confirmation` → `confirmation_recorded` → … / `revision_pending` / `cancelled`). Points at the current version and the latest confirmed version. |
 | `agreement_versions` | Immutable snapshots of the agreement's fields — every JobFields column plus `source_quotes` (jsonb) and `uncertain_fields`. `unique(agreement_id, version_number)`. Once `is_locked`, a trigger blocks UPDATE (DELETE stays open so user/agreement cascades still work). |
