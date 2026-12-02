@@ -29,7 +29,11 @@ from app.schemas.confirmations import (  # noqa: E402
     ConfirmView,
 )
 from app.schemas.job import JobCard, JobFields, RiskAssessment  # noqa: E402
-from app.schemas.jobs import AnalyseJobRequest, AnalyseJobResponse  # noqa: E402
+from app.schemas.jobs import (  # noqa: E402
+    AnalyseJobRequest,
+    AnalyseJobResponse,
+    ClarificationRequest,
+)
 
 OUTPUT_DIR = Path(__file__).resolve().parents[2] / "contracts" / "schemas"
 
@@ -49,6 +53,7 @@ TARGETS = [
     (ConfirmActionResponse, "confirm_action_response.schema.json"),
     (AcknowledgementRequest, "acknowledgement_request.schema.json"),
     (AcknowledgementResponse, "acknowledgement_response.schema.json"),
+    (ClarificationRequest, "clarification_request.schema.json"),
 ]
 
 

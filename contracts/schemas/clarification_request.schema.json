@@ -1,0 +1,16 @@
+{
+  "description": "POST /jobs/{id}/clarification \u2014 generate a message asking the hiring\nparty for the missing details.",
+  "properties": {
+    "language": {
+      "default": "ms",
+      "enum": [
+        "ms",
+        "en"
+      ],
+      "title": "Language",
+      "type": "string"
+    }
+  },
+  "title": "ClarificationRequest",
+  "type": "object"
+}

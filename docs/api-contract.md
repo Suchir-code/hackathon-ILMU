@@ -240,6 +240,25 @@ Risk rules (rule-based, no AI): upfront payment / deposit / "yuran pendaftaran" 
 
 Returns the same shape as the analyse response. `404 {"detail": "Job not found."}` when the job doesn't exist **or belongs to another user** (no way to probe other users' job ids).
 
+### POST /api/v1/jobs/{job_id}/clarification (**auth**)
+
+Generates a polite, editable message the worker can send to the hiring party asking for the missing details. Body: `{"language": "ms" | "en"}` (default `ms`).
+
+```json
+{
+  "job_id": "...",
+  "language": "ms",
+  "message": "Assalamualaikum ... \n- Tarikh akhir bayaran:\n...",
+  "missing_fields": ["payment_deadline"]
+}
+```
+
+The template lists only the missing field labels with human-readable names — it never invents values. `404` for missing or other users' jobs.
+
+### AI integration notes
+
+The backend delegates extraction to the `ai_engine` package (`USE_MOCK_AI=false`), passing `today` (Asia/Kuala_Lumpur, `YYYY-MM-DD`) so relative phrases like "Sabtu ni" resolve. AI failures map to: `422` invalid input, `503 {"detail": "AI service is unavailable. Please try again."}` (provider error or >20s timeout), `502 {"detail": "AI returned an invalid response."}` (output failed validation). On any AI failure nothing is saved.
+
 ---
 
 ## Part E — Agreements (SRS 9.2)
@@ -367,6 +386,7 @@ The two public `/confirm/{token}` endpoints allow 20 requests per minute per IP;
 - `GET /api/v1/ready` → `{"status": "ready"}`, or `503` `{"detail": "Supabase connection unavailable."}` when the database check fails
 - `GET /api/v1/rights` → legal routing (Part C)
 - `POST /api/v1/jobs/analyse` → analyse a job post (Part D, **auth required**)
+- `POST /api/v1/jobs/{job_id}/clarification` → clarification template (Part D, **auth required**)
 - `GET /api/v1/jobs/{job_id}` → fetch a previous analysis (Part D, **auth required**)
 - `POST /api/v1/agreements` → create an agreement from a job (Part E, **auth required**)
 - `GET /api/v1/agreements` → list agreements (Part E, **auth required**)

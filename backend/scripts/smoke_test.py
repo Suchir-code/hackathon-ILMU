@@ -197,6 +197,20 @@ def main() -> int:
         ok = [v["version_number"] for v in r.json()] == [1]
         _step("  -> one version, newest first", 200, ok)
 
+    # 7b. clarification message for the missing fields (BM and EN)
+    for lang in ("ms", "en"):
+        r = httpx.post(
+            f"{BASE_URL}/api/v1/jobs/{job_id}/clarification",
+            headers=auth,
+            json={"language": lang},
+            timeout=30,
+        )
+        _expect(f"POST /jobs/{{id}}/clarification ({lang})", r, 200)
+        if r.status_code == 200:
+            body = r.json()
+            ok = body["missing_fields"] and body["message"]
+            _step(f"  -> {lang} template lists missing fields", 200, ok)
+
     # 8. create a confirmation link (raw token appears once, in the URL)
     r = httpx.post(f"{BASE_URL}/api/v1/agreements/{agreement_id}/confirmation", headers=auth, timeout=30)
     if not _expect("POST /agreements/{id}/confirmation", r, 200):
