@@ -30,6 +30,7 @@ create table if not exists public.job_submissions (
     user_id           uuid not null references public.users(id) on delete cascade,
     source_type       text not null check (source_type in ('text', 'image', 'audio', 'whatsapp')),
     normalised_text   text,              -- masked text only: [IC] / [BANK] placeholders
+    extracted_fields  jsonb,             -- extractor output (JobFields), saved on success
     processing_status text not null default 'received',
     created_at        timestamptz not null default now()
 );

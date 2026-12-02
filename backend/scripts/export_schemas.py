@@ -14,6 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.schemas.job import JobCard, JobFields, RiskAssessment  # noqa: E402
+from app.schemas.jobs import AnalyseJobRequest, AnalyseJobResponse  # noqa: E402
 
 OUTPUT_DIR = Path(__file__).resolve().parents[2] / "contracts" / "schemas"
 
@@ -21,6 +22,8 @@ TARGETS = [
     (JobFields, "job_fields.schema.json"),
     (JobCard, "job_card.schema.json"),
     (RiskAssessment, "risk_assessment.schema.json"),
+    (AnalyseJobRequest, "job_analyse_request.schema.json"),
+    (AnalyseJobResponse, "job_analyse_response.schema.json"),
 ]
 
 

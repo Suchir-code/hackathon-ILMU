@@ -67,6 +67,7 @@ class JobSubmissionRow(BaseModel):
     user_id: UUID
     source_type: SourceType
     normalised_text: Optional[str] = None  # masked text only
+    extracted_fields: Optional[dict] = None  # extractor output (JobFields)
     processing_status: ProcessingStatus = ProcessingStatus.received
     created_at: datetime
 

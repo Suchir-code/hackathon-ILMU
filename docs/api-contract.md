@@ -203,11 +203,52 @@ The rights content lives in `backend/app/core/legal_rights.yaml`, where each rou
 
 ---
 
+## Part D — Job analysis (SRS 9.1)
+
+**Auth required** for both endpoints (`Authorization: Bearer <supabase-access-token>`).
+
+### POST /api/v1/jobs/analyse
+
+Body:
+
+```json
+{
+  "text": "Hi Aina, Sabtu 13 Dis ada wedding... RM120 sehari, bayar lepas event.",
+  "source_type": "text"
+}
+```
+
+- `text`: required, 1–10,000 characters (whitespace-only is rejected with 422). Only `"text"` is accepted for now.
+- The pipeline: mask IC/bank numbers → extract fields → compute `missing_fields` → run the rule-based risk check → save the submission and the risk assessment.
+- Only **masked** text is ever stored or sent to the AI extractor (`[IC]` / `[BANK]`).
+- If the AI extraction fails, **nothing is saved** (500 `{"detail": "Internal server error."}`).
+
+Response (`200`):
+
+```json
+{
+  "job_id": "6b1f2c1e-4c1a-4f57-9a8e-2d3c5b7e9f10",
+  "fields": { "...": "same JobFields object as Part A" },
+  "missing_fields": ["payment_deadline"],
+  "risk_assessment": { "...": "as Part B" }
+}
+```
+
+Risk rules (rule-based, no AI): upfront payment / deposit / "yuran pendaftaran" requests, OTP or bank login requests, suspicious links (shortened URLs), unrealistic pay claims, requests for IC photos. Each hit produces one indicator with a human explanation and the masked evidence snippet.
+
+### GET /api/v1/jobs/{job_id}
+
+Returns the same shape as the analyse response. `404 {"detail": "Job not found."}` when the job doesn't exist **or belongs to another user** (no way to probe other users' job ids).
+
+---
+
 ## Available now
 
 - `GET /api/v1/health` → `{"status": "ok"}`
 - `GET /api/v1/ready` → `{"status": "ready"}`, or `503` `{"detail": "Supabase connection unavailable."}` when the database check fails
 - `GET /api/v1/rights` → legal routing (Part C)
+- `POST /api/v1/jobs/analyse` → analyse a job post (Part D, **auth required**)
+- `GET /api/v1/jobs/{job_id}` → fetch a previous analysis (Part D, **auth required**)
 - `GET /api/v1/mock/job-card` → a sample Job Card so you can build the UI today
 
-Endpoints coming next (2–3 Dec): `POST /api/v1/inputs`, `GET /api/v1/agreements`, `GET /api/v1/agreements/{id}`, `PATCH /api/v1/agreements/{id}`, `POST /api/v1/agreements/{id}/confirmations`, `GET/POST /api/v1/confirm/{token}`.
+Endpoints coming next (2–3 Dec): `POST /api/v1/inputs` (image/audio/WhatsApp sources), `GET /api/v1/agreements`, `GET /api/v1/agreements/{id}`, `PATCH /api/v1/agreements/{id}`, `POST /api/v1/agreements/{id}/confirmations`, `GET/POST /api/v1/confirm/{token}`.
