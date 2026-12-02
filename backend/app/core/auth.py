@@ -6,6 +6,7 @@ from typing import Optional
 from fastapi import Depends, HTTPException, Request
 
 from app.core.db import get_supabase
+from app.core.errors import request_path
 
 logger = logging.getLogger("dahjanji.auth")
 
@@ -27,12 +28,12 @@ def get_current_user(request: Request) -> str:
     try:
         response = get_supabase().auth.get_user(token)
     except Exception:
-        logger.warning("auth_failed reason=supabase_error path=%s", request.url.path)
+        logger.warning("auth_failed reason=supabase_error path=%s", request_path(request))
         raise HTTPException(status_code=401, detail="Not authenticated.") from None
     user = getattr(response, "user", None)
     user_id = getattr(user, "id", None)
     if response is None or user_id is None:
-        logger.warning("auth_failed reason=invalid_token path=%s", request.url.path)
+        logger.warning("auth_failed reason=invalid_token path=%s", request_path(request))
         raise HTTPException(status_code=401, detail="Not authenticated.")
     return str(user_id)
 

@@ -62,9 +62,20 @@ _confirm_rate_limiter = RateLimiter(RATE_LIMIT_REQUESTS, RATE_LIMIT_WINDOW_SECON
 
 
 def client_ip(request: Request) -> str:
+    """The caller's IP for rate limiting.
+
+    X-Forwarded-For is a list: "client, proxy1, proxy2, ...". The client
+    controls every entry EXCEPT the ones appended by trusted proxies on our
+    side, so the *last* entry is the one our hosting proxy (e.g. Render)
+    actually observed — the first entry is trivially spoofable and would let
+    an attacker reset their own limit. Falls back to the socket peer when
+    no proxy header is present (local dev, direct access).
+    """
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        return forwarded.split(",")[0].strip()
+        entries = [e.strip() for e in forwarded.split(",") if e.strip()]
+        if entries:
+            return entries[-1]
     return request.client.host if request.client else "unknown"
 
 

@@ -6,6 +6,7 @@ errors that FastAPI would otherwise return as {"detail": [...]}.
 
 import json
 import logging
+import re
 import sys
 from typing import Any
 
@@ -15,6 +16,24 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger("dahjanji")
+
+# The confirmation token is a capability: it must never reach the logs. Paths
+# like /api/v1/confirm/<token> are redacted before any logging.
+_TOKEN_SEGMENT = re.compile(r"(/confirm/)([^/?#]+)")
+
+
+def redact_path(path: str) -> str:
+    """Return the request path with the confirmation-token segment masked.
+
+    redact_path("/api/v1/confirm/abc123") -> "/api/v1/confirm/[token]"
+    """
+    return _TOKEN_SEGMENT.sub(r"\1[token]", path)
+
+
+def request_path(request: Request) -> str:
+    """The request path, redacted. Use this instead of request.url.path in
+    any log call."""
+    return redact_path(request.url.path)
 
 
 class AppError(Exception):
@@ -34,13 +53,16 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
         logger.warning(
-            "app_error path=%s status=%s detail=%s", request.url.path, exc.status_code, exc.detail
+            "app_error path=%s status=%s detail=%s",
+            request_path(request),
+            exc.status_code,
+            exc.detail,
         )
         return _detail_response(exc.status_code, exc.detail)
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
-        logger.warning("http_error path=%s status=%s", request.url.path, exc.status_code)
+        logger.warning("http_error path=%s status=%s", request_path(request), exc.status_code)
         return _detail_response(exc.status_code, exc.detail)
 
     @app.exception_handler(RequestValidationError)
@@ -54,12 +76,12 @@ def install_error_handlers(app: FastAPI) -> None:
             loc = ".".join(str(p) for p in err.get("loc", []) if p != "body")
             parts.append(f"{loc}: {err.get('msg')}" if loc else str(err.get("msg")))
         detail = "; ".join(parts) or "Invalid request body."
-        logger.warning("validation_error path=%s detail=%s", request.url.path, detail)
+        logger.warning("validation_error path=%s detail=%s", request_path(request), detail)
         return _detail_response(422, detail)
 
     @app.exception_handler(Exception)
     async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
-        logger.exception("unhandled_error path=%s", request.url.path, exc_info=exc)
+        logger.exception("unhandled_error path=%s", request_path(request), exc_info=exc)
         return _detail_response(500, "Internal server error.")
 
 
