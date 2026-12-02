@@ -43,10 +43,15 @@ def get_by_token_hash(token_hash: str) -> Optional[dict]:
 
 
 def get_confirmation_for_user(confirmation_id: UUID, user_id: UUID) -> Optional[dict]:
+    # agreement_versions -> agreements must name the FK: three FKs connect the
+    # two tables, so a bare embed is ambiguous (PGRST201).
     response = (
         get_supabase()
         .table(TABLE)
-        .select("*, agreement_versions!inner(agreements!inner(user_id))")
+        .select(
+            "*, agreement_versions!confirmation_records_agreement_version_id_fkey!inner("
+            "agreements!agreement_versions_agreement_id_fkey!inner(user_id))"
+        )
         .eq("id", str(confirmation_id))
         .eq("agreement_versions.agreements.user_id", str(user_id))
         .limit(1)

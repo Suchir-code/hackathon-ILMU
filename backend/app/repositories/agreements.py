@@ -166,10 +166,13 @@ def create_version(agreement_id: UUID, version_number: int, fields: dict, is_loc
 
 
 def get_version_for_user(version_id: UUID, user_id: UUID) -> Optional[dict]:
+    # agreement_versions <-> agreements has three FKs (agreement_id,
+    # current_version_id, latest_confirmed_version_id), so the embed must name
+    # the FK explicitly or PostgREST rejects it as ambiguous (PGRST201).
     response = (
         get_supabase()
         .table(VERSIONS)
-        .select("*, agreements!inner(user_id)")
+        .select("*, agreements!agreement_versions_agreement_id_fkey!inner(user_id)")
         .eq("id", str(version_id))
         .eq("agreements.user_id", str(user_id))
         .limit(1)
@@ -183,10 +186,11 @@ def get_version_for_user(version_id: UUID, user_id: UUID) -> Optional[dict]:
 
 
 def list_versions_for_agreement(agreement_id: UUID, user_id: UUID) -> list[dict]:
+    # Explicit FK for the same PGRST201 reason as get_version_for_user.
     response = (
         get_supabase()
         .table(VERSIONS)
-        .select("*, agreements!inner(user_id)")
+        .select("*, agreements!agreement_versions_agreement_id_fkey!inner(user_id)")
         .eq("agreement_id", str(agreement_id))
         .eq("agreements.user_id", str(user_id))
         .order("version_number")

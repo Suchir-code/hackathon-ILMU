@@ -48,7 +48,7 @@ def analyse_job(body: AnalyseJobRequest, user_id: str = Depends(get_current_user
 
     logger.info(
         "job_analysed job_id=%s user_id=%s status=%s indicators=%d",
-        submission["id"], user_id, risk.assessment_status, len(risk.indicators),
+        submission["id"], user_id, risk.assessment_status.value, len(risk.indicators),
     )
     return AnalyseJobResponse(
         job_id=UUID(submission["id"]),

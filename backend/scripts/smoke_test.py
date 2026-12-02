@@ -92,7 +92,12 @@ def _get_tokens() -> tuple[str, str] | None:
 def main() -> int:
     print(f"smoke test against {BASE_URL}\n")
 
-    health = httpx.get(f"{BASE_URL}/api/v1/health", timeout=10)
+    try:
+        health = httpx.get(f"{BASE_URL}/api/v1/health", timeout=10)
+    except httpx.HTTPError as exc:
+        print(f"FAIL  GET /api/v1/health  unreachable: {type(exc).__name__}")
+        print("\nserver not healthy — aborting (is it running? set SMOKE_BASE_URL)")
+        return 1
     if not _expect("GET /api/v1/health", health, 200):
         print("\nserver not healthy — aborting")
         return 1
@@ -103,7 +108,7 @@ def main() -> int:
     token, user_id = creds
     auth = {"Authorization": f"Bearer {token}"}
 
-    # 1. analyse a job post (with an IC number that must come back masked)
+    # 1. analyse a job post (with an IC number that must be stored masked)
     r = httpx.post(
         f"{BASE_URL}/api/v1/jobs/analyse",
         headers=auth,
@@ -114,8 +119,27 @@ def main() -> int:
         return 1
     job = r.json()
     job_id = job["job_id"]
-    ok = "990101" not in str(job) and "[IC]" in str(job)
-    _step("  -> IC masked in response", 200, ok)
+
+    # The extractor is mocked and ignores the input, so the response can't
+    # prove masking. Read the stored row with the service-role client instead.
+    try:
+        from app.core.db import get_supabase
+
+        row = (
+            get_supabase()
+            .table("job_submissions")
+            .select("normalised_text")
+            .eq("id", job_id)
+            .limit(1)
+            .execute()
+            .data
+        )
+        stored = row[0]["normalised_text"] if row else ""
+        ok = "[IC]" in stored and "990101" not in stored
+        _step("  -> IC masked in stored text", 200, ok)
+    except Exception as exc:
+        _step("  -> IC masked in stored text", 0, False)
+        print(f"      (db read failed: {type(exc).__name__})")
 
     # 2. read it back
     r = httpx.get(f"{BASE_URL}/api/v1/jobs/{job_id}", headers=auth, timeout=15)
