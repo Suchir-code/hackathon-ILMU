@@ -149,6 +149,20 @@ This list is configurable in `backend/app/core/config.py` (`required_fields`). I
 
 All errors use the same shape, `{"detail": "message"}`, with the usual HTTP codes (400, 401, 404, 422, 500, 503). Validation errors are collapsed into a single readable string, never FastAPI's default array.
 
+### Authentication
+
+Private endpoints (agreements, submissions — everything except `/health`, `/ready`, `/rights`, and the public confirm page) require a Supabase JWT:
+
+```
+Authorization: Bearer <supabase-access-token>
+```
+
+A missing or invalid token returns `401 {"detail": "Not authenticated."}`. Tokens are never logged. Public endpoints stay open so the hiring party's confirm page and the health probes work without a login.
+
+### Privacy
+
+Before text is stored or sent to the AI, the backend masks Malaysian IC numbers as `[IC]` and bank account numbers as `[BANK]`. Phone numbers, money amounts, and dates are left untouched.
+
 ---
 
 ## Part C — Legal rights routing

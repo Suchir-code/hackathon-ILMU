@@ -218,7 +218,12 @@ begin
     insert into public.users (id, display_name, email)
     values (
         new.id,
-        coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email, '@', 1)),
+        coalesce(
+            new.raw_user_meta_data->>'display_name',
+            nullif(split_part(new.email, '@', 1), ''),
+            new.phone,
+            'User'
+        ),
         new.email
     )
     on conflict (id) do nothing;
