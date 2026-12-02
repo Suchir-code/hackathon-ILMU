@@ -122,8 +122,10 @@ def update_draft(
     if row["current_version"].get("is_locked"):
         raise HTTPException(status_code=409, detail="Agreement is no longer a draft.")
 
+    # Ownership of this agreement was verified above; the repo call is
+    # additionally scoped to this agreement's version row.
     updated_version = agreements_repo.update_version_fields(
-        UUID(row["current_version"]["id"]), uid, fields=_fields_to_columns(body.fields)
+        UUID(row["current_version"]["id"]), agreement_id, fields=_fields_to_columns(body.fields)
     )
     if updated_version is None:
         raise HTTPException(status_code=500, detail="Could not update the draft.")

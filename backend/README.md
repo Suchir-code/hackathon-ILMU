@@ -22,6 +22,10 @@ Open http://localhost:8000/docs for the interactive API docs. All routes are pre
 pytest
 ```
 
+Unit tests are fully offline (Supabase is mocked). For an end-to-end check
+against a real server and Supabase, set `TEST_EMAIL` / `TEST_PASSWORD` in
+`.env`, start the server, then run `python scripts/smoke_test.py`.
+
 ## Structure
 
 ```

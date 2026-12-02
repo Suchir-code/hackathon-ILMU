@@ -295,7 +295,11 @@ def test_update_draft_happy_path(authed):
 
     assert r.status_code == 200
     assert r.json()["fields"]["job_title"] == "Senior event crew"
-    assert mock_agreements.update_version_fields.call_args.kwargs["fields"]["job_title"] == "Senior event crew"
+    # New signature: (version_id, agreement_id, fields=...) — no user_id.
+    call = mock_agreements.update_version_fields.call_args
+    assert str(call.args[0]) == version["id"]
+    assert str(call.args[1]) == agreement_id
+    assert call.kwargs["fields"]["job_title"] == "Senior event crew"
 
 
 def test_update_draft_rejected_when_not_draft(authed):

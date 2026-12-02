@@ -34,6 +34,16 @@ def delete_agreement(agreement_id: UUID, user_id: UUID) -> bool:
     return bool(response.data)
 
 
+def _embedded_version(raw) -> Optional[dict]:
+    """PostgREST embeds a many-to-one relation as a single object (or null),
+    not a list — but be defensive: accept dict, list, or null either way."""
+    if raw is None:
+        return None
+    if isinstance(raw, list):
+        return raw[0] if raw else None
+    return raw
+
+
 def get_agreement_with_version(agreement_id: UUID, user_id: UUID) -> Optional[dict]:
     """Fetch an agreement plus its current version's fields in one query.
 
@@ -52,8 +62,7 @@ def get_agreement_with_version(agreement_id: UUID, user_id: UUID) -> Optional[di
     if not rows:
         return None
     row = dict(rows[0])
-    versions = row.pop("agreement_versions", None) or []
-    row["current_version"] = versions[0] if versions else None
+    row["current_version"] = _embedded_version(row.pop("agreement_versions", None))
     return row
 
 
@@ -76,7 +85,7 @@ def list_agreements_with_titles(user_id: UUID, limit: int = 100) -> list[dict]:
     summaries = []
     for row in rows:
         row = dict(row)
-        version = row.pop("agreement_versions", None) or {}
+        version = _embedded_version(row.pop("agreement_versions", None)) or {}
         summaries.append(
             {
                 "id": row["id"],
@@ -89,17 +98,20 @@ def list_agreements_with_titles(user_id: UUID, limit: int = 100) -> list[dict]:
     return summaries
 
 
-def update_version_fields(version_id: UUID, user_id: UUID, fields: dict) -> Optional[dict]:
-    """Update a version's JobFields columns, only when its agreement is owned
-    by user_id. Returns the updated row or None (not found / not owned).
-    Note: the DB trigger blocks this outright when the row is locked.
+def update_version_fields(version_id: UUID, agreement_id: UUID, fields: dict) -> Optional[dict]:
+    """Update a version's JobFields columns, scoped to its agreement.
+
+    The caller has already verified the agreement belongs to the requesting
+    user; the agreement_id filter here keeps the update inside that
+    agreement. Returns the updated row or None. The DB trigger blocks this
+    outright when the row is locked.
     """
     response = (
         get_supabase()
         .table(VERSIONS)
         .update(fields)
         .eq("id", str(version_id))
-        .filter("agreement_id", "in", f"(select id from {AGREEMENTS} where user_id = '{user_id}')")
+        .eq("agreement_id", str(agreement_id))
         .execute()
     )
     rows = response.data or []
