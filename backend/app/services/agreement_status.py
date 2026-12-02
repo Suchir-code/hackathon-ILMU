@@ -31,6 +31,7 @@ TRANSITIONS: dict[AgreementStatus, set[AgreementStatus]] = {
     },
     AgreementStatus.revision_pending: {
         AgreementStatus.awaiting_confirmation,
+        AgreementStatus.confirmation_recorded,  # reject flow: back to confirmed state
         AgreementStatus.cancelled,
     },
     AgreementStatus.confirmation_recorded: {

@@ -292,3 +292,63 @@ def list_changes_for_agreement(agreement_id: UUID, user_id: UUID) -> list[dict]:
     for row in rows:
         row.pop("agreements", None)
     return rows
+
+
+# --- Change detection / revisions ---------------------------------------------
+
+
+def get_change_for_user(change_id: UUID, agreement_id: UUID, user_id: UUID) -> Optional[dict]:
+    """Fetch one agreement_changes row, scoped to the user's agreement.
+
+    Two plain lookups (change, then agreement) rather than an embedded join:
+    the filter stays explicit and there is no embed shape to get wrong.
+    """
+    response = (
+        get_supabase()
+        .table(CHANGES)
+        .select("*")
+        .eq("id", str(change_id))
+        .eq("agreement_id", str(agreement_id))
+        .limit(1)
+        .execute()
+    )
+    rows = response.data or []
+    if not rows:
+        return None
+    # Ownership: the agreement (already scoped by agreement_id) must be the
+    # caller's.
+    agreement = get_agreement_for_user(agreement_id, user_id)
+    if agreement is None:
+        return None
+    return rows[0]
+
+
+def update_change(change_id: UUID, updates: dict) -> Optional[dict]:
+    """Update an agreement_changes row by id. The caller verified ownership
+    and agreement scope through get_change_for_user."""
+    response = get_supabase().table(CHANGES).update(updates).eq("id", str(change_id)).execute()
+    rows = response.data or []
+    return rows[0] if rows else None
+
+
+def count_pending_changes(agreement_id: UUID) -> int:
+    """Pending changes remaining for an agreement (drives the reject flow's
+    decision to restore the confirmed status)."""
+    response = (
+        get_supabase()
+        .table(CHANGES)
+        .select("id", count="exact")
+        .eq("agreement_id", str(agreement_id))
+        .eq("review_status", "pending")
+        .execute()
+    )
+    return response.count or 0
+
+
+def get_version_by_id(version_id: UUID) -> Optional[dict]:
+    """Fetch a version row by id (service-side; ownership verified by caller)."""
+    response = (
+        get_supabase().table(VERSIONS).select("*").eq("id", str(version_id)).limit(1).execute()
+    )
+    rows = response.data or []
+    return rows[0] if rows else None

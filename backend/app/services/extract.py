@@ -1,17 +1,20 @@
 """Extraction entry point.
 
-USE_MOCK_AI=true  -> returns a fixed sample so backend and frontend can work before the AI is ready.
-USE_MOCK_AI=false -> calls the AI teammate's real extractor. Plug it in below.
+Delegates to the ai_adapter, which picks the backend mock (USE_MOCK_AI=true)
+or the teammate's ai_engine package. ai_engine's JobFields is converted
+(as_backend_payload) and validated into the backend's own JobFields.
 """
 
 from datetime import date, time
 from decimal import Decimal
+from typing import Optional
 
-from app.core.config import get_settings
 from app.schemas.job import JobFields, PaymentMethod, PaymentUnit
+from app.services import ai_adapter
 
 
 def mock_extract(text: str) -> JobFields:
+    """The backend's fixed sample, used while the AI engine is not wired up."""
     return JobFields(
         job_title="Event crew for a wedding",
         job_description="Setup, usher, and cleanup for a wedding reception",
@@ -35,10 +38,5 @@ def mock_extract(text: str) -> JobFields:
     )
 
 
-def extract_job_information(text: str) -> JobFields:
-    if get_settings().use_mock_ai:
-        return mock_extract(text)
-    # TODO (3 Dec): call the AI teammate's function here, then validate:
-    # raw = ai_extract(text)            # returns a dict / JSON
-    # return JobFields.model_validate(raw)
-    raise NotImplementedError("Real AI extractor not connected yet. Set USE_MOCK_AI=true.")
+def extract_job_information(text: str, today: Optional[str] = None) -> JobFields:
+    return ai_adapter.extract(text, today)
