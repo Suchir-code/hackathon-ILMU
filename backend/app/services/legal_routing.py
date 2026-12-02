@@ -27,7 +27,9 @@ LEGAL_RIGHTS_PATH = Path(CORE_DIR) / "legal_rights.yaml"
 
 WORK_REGIONS = ("peninsular_labuan", "sabah", "sarawak")
 
-# Act 872 Schedule service categories (non-platform work in scope).
+# Act 872 Schedule service categories (non-platform work in scope). "other"
+# is NOT in the Schedule — it exists only as a profile value for work that
+# doesn't fit a listed category, and never routes to gig_workers_act.
 SCHEDULE_CATEGORIES = (
     "acting",
     "film_production",
@@ -38,8 +40,10 @@ SCHEDULE_CATEGORIES = (
     "prenatal_postnatal_care",
     "elderly_palliative_rehab_care",
     "photography_videography",
-    "other",
 )
+
+# Everything PATCH /me accepts for service_category: the Schedule plus "other".
+ALLOWED_SERVICE_CATEGORIES = SCHEDULE_CATEGORIES + ("other",)
 
 
 class LegalRights(BaseModel):

@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.services.auth_bridge import optional_current_user
+from app.core.auth import optional_current_user
 
 client = TestClient(app)
 

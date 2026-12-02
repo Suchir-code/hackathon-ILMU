@@ -4,7 +4,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.services.legal_routing import SCHEDULE_CATEGORIES
+from app.services.legal_routing import ALLOWED_SERVICE_CATEGORIES
 
 ServiceCategory = Literal[
     "acting",
@@ -41,7 +41,8 @@ class UpdateProfileRequest(UserProfile):
     model_config = ConfigDict(extra="ignore")
 
 
-# The category list must match the legal_routing Schedule list exactly.
-assert set(SCHEDULE_CATEGORIES) == set(ServiceCategory.__args__), (
-    "service categories must match the legal_routing Schedule list"
+# The profile accepts the Schedule categories plus "other" (which never
+# routes to gig_workers_act — it's not in the Act 872 Schedule).
+assert set(ALLOWED_SERVICE_CATEGORIES) == set(ServiceCategory.__args__), (
+    "service categories must match legal_routing's allowed list"
 )

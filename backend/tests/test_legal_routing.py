@@ -58,7 +58,9 @@ def production_rights(monkeypatch):
         # per_job + citizen + Schedule category -> gig_workers_act
         (True, "per_job", False, "photography_videography", None, "gig_workers_act"),
         (True, "per_job", None, "prenatal_postnatal_care", None, "gig_workers_act"),
-        (True, "per_job", False, "other", None, "gig_workers_act"),
+        # "other" is NOT in the Schedule -> general
+        (True, "per_job", False, "other", None, "general"),
+        (True, "per_job", None, "other", None, "general"),
         # non-platform work NOT in the Schedule -> general
         (True, "per_job", False, None, None, "general"),
         (True, "per_job", None, None, None, "general"),  # no scope info at all
@@ -95,6 +97,16 @@ def test_non_platform_event_crew_citizen_is_general():
 
 def test_platform_rider_citizen_is_gig():
     assert route_law(True, "per_job", via_platform=True) == "gig_workers_act"
+
+
+def test_other_category_non_platform_is_general():
+    """'other' is a valid profile value but is NOT in the Act 872 Schedule."""
+    assert route_law(True, "per_job", via_platform=False, service_category="other") == "general"
+
+
+def test_other_category_platform_is_gig():
+    """Platform work routes to gig regardless of the category."""
+    assert route_law(True, "per_job", via_platform=True, service_category="other") == "gig_workers_act"
 
 
 def test_non_platform_photographer_citizen_is_gig():

@@ -9,8 +9,8 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
 
+from app.core.auth import optional_current_user
 from app.repositories import users as users_repo
-from app.services.auth_bridge import optional_current_user
 from app.services.legal_routing import SCHEDULE_CATEGORIES, route_worker
 
 router = APIRouter(prefix="/rights", tags=["rights"])
