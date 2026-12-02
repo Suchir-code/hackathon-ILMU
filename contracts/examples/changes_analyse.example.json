@@ -1,0 +1,23 @@
+{
+  "change_id": "3f8a9b0c-1d2e-3f4a-5b6c-7d8e9f0a1b2c",
+  "changes": [
+    {
+      "field": "payment_amount",
+      "type": "payment_decrease",
+      "old": "150.00",
+      "new": "120.00",
+      "explanation_bm": "Bayaran dikurangkan dari RM150.00 ke RM120.00 (-RM30.00)",
+      "explanation_en": "Payment decreased from RM150.00 to RM120.00 (-RM30.00)"
+    },
+    {
+      "field": "end_time",
+      "type": "working_hours_change",
+      "old": "12:00",
+      "new": "15:00",
+      "explanation_bm": "Tempoh kerja berubah: masa tamat dari 12:00 ke 15:00 (jumlah 9.00 jam)",
+      "explanation_en": "Working hours changed: end time from 12:00 to 15:00 (total 9.00 hours)",
+      "hours_delta": 9.0
+    }
+  ],
+  "message": "2 change(s) detected. Review and accept or reject each one."
+}

@@ -1,0 +1,90 @@
+{
+  "$defs": {
+    "ChangeItem": {
+      "description": "One detected difference. old is null when the field wasn't in the\nconfirmed version (new information, not a revision).",
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        },
+        "old": {
+          "anyOf": [
+            {},
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Old"
+        },
+        "new": {
+          "title": "New"
+        },
+        "explanation_bm": {
+          "title": "Explanation Bm",
+          "type": "string"
+        },
+        "explanation_en": {
+          "title": "Explanation En",
+          "type": "string"
+        },
+        "hours_delta": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hours Delta"
+        }
+      },
+      "required": [
+        "field",
+        "type",
+        "new",
+        "explanation_bm",
+        "explanation_en"
+      ],
+      "title": "ChangeItem",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "change_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Change Id"
+    },
+    "changes": {
+      "items": {
+        "$ref": "#/$defs/ChangeItem"
+      },
+      "title": "Changes",
+      "type": "array"
+    },
+    "message": {
+      "title": "Message",
+      "type": "string"
+    }
+  },
+  "required": [
+    "message"
+  ],
+  "title": "AnalyseChangesResponse",
+  "type": "object"
+}
