@@ -24,7 +24,7 @@ All routes are prefixed with **`/api/v1`**.
 | `working_duration` | string or null | `"10 hours"` | Free text |
 | `work_location` | string or null | `"Dewan Seri Kembangan"` | |
 | `responsibilities` | string or null | `"Wear black shirt, arrive 7:45am"` | What the worker must do / bring |
-| `payment_amount` | number or null | `120` | **Number only, no `"RM"`, no commas.** Serialized as a string in JSON to stay exact |
+| `payment_amount` | string or null | `"120.00"` | **Exactly 2 decimal places, no `"RM"`, no commas.** The backend stores it as `Decimal` and serializes as a string — never send a float |
 | `payment_unit` | one of `hour` `day` `week` `month` `job`, or null | `"day"` | `job` = fixed price for whole job |
 | `currency` | string | `"MYR"` | Always `"MYR"` for now |
 | `payment_method` | one of `bank_transfer` `cash` `ewallet` `other`, or null | `"bank_transfer"` | TNG / GrabPay / DuitNow QR = `ewallet` |
@@ -37,12 +37,14 @@ All routes are prefixed with **`/api/v1`**.
 ### Rules
 
 1. **If it is not in the text, return `null`. Never guess.** For example, "bayar lepas event" → `payment_deadline: null`, `additional_terms: "bayar lepas event"`.
-2. Money fields are handled as `Decimal` on the backend — never send floats with rounding artifacts (e.g. `120.00000001`).
-3. Return only JSON. No markdown, no explanation.
-4. Bahasa Melayu, English, Manglish, and mixed text must all work.
-5. Relative dates ("Sabtu ni", "next Friday") need a reference date. The backend will send today's date as a second argument later: `extract_job_information(text, today="2026-12-01")`.
-6. **Do not** calculate `missing_fields`. The backend does that.
-7. The backend validates your output with Pydantic. Wrong types (e.g. `"RM120"` in `payment_amount`) will be rejected.
+2. Money fields are handled as `Decimal` on the backend and serialized with exactly 2 decimal places (`"120.00"`) — never send floats with rounding artifacts (e.g. `120.00000001`).
+3. `start_time` / `end_time` are serialized as `"HH:MM"` (24h, no seconds), e.g. `"08:00"`, `"18:30"`.
+4. Machine-readable versions of these shapes live in `contracts/schemas/` (JSON Schema, regenerated with `backend/scripts/export_schemas.py`); example payloads live in `contracts/examples/`.
+5. Return only JSON. No markdown, no explanation.
+6. Bahasa Melayu, English, Manglish, and mixed text must all work.
+7. Relative dates ("Sabtu ni", "next Friday") need a reference date. The backend will send today's date as a second argument later: `extract_job_information(text, today="2026-12-01")`.
+8. **Do not** calculate `missing_fields`. The backend does that.
+9. The backend validates your output with Pydantic. Wrong types (e.g. `"RM120"` in `payment_amount`) will be rejected.
 
 ### Full example
 
@@ -65,7 +67,7 @@ Output:
   "working_duration": "10 hours",
   "work_location": "Dewan Seri Kembangan",
   "responsibilities": "Wear black shirt, arrive 7:45am",
-  "payment_amount": 120,
+  "payment_amount": "120.00",
   "payment_unit": "day",
   "currency": "MYR",
   "payment_method": "bank_transfer",

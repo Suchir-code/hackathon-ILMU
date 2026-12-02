@@ -19,9 +19,13 @@ def get_supabase() -> Client:
 
 
 def check_supabase_connection() -> bool:
-    """Cheap connectivity check used by GET /api/v1/ready."""
+    """Cheap connectivity check used by GET /api/v1/ready.
+
+    Uses the auth admin API instead of querying a table, so readiness does not
+    depend on migrations having been applied.
+    """
     try:
-        get_supabase().table("agreements").select("id", count="exact").limit(1).execute()
+        get_supabase().auth.admin.list_users(page=1, per_page=1)
     except Exception:
         return False
     return True

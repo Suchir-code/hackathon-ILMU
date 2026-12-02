@@ -22,7 +22,7 @@
       "type": "string"
     }
   },
-  "description": "What the extractor returns: extract_job_information(text) -> JobFields.\n\nRule: if something is not in the text, return null. Never guess.\nMoney fields are Decimal, never float, to avoid rounding surprises.",
+  "description": "What the extractor returns: extract_job_information(text) -> JobFields.\n\nRule: if something is not in the text, return null. Never guess.\nMoney fields are Decimal, never float, to avoid rounding surprises.\nOn the wire: money as \"120.00\" (2 decimals), times as \"HH:MM\".",
   "properties": {
     "job_title": {
       "anyOf": [
@@ -88,7 +88,7 @@
     "start_time": {
       "anyOf": [
         {
-          "format": "time",
+          "pattern": "HH:MM",
           "type": "string"
         },
         {
@@ -101,7 +101,7 @@
     "end_time": {
       "anyOf": [
         {
-          "format": "time",
+          "pattern": "HH:MM",
           "type": "string"
         },
         {
@@ -149,9 +149,6 @@
     },
     "payment_amount": {
       "anyOf": [
-        {
-          "type": "number"
-        },
         {
           "type": "string"
         },

@@ -52,10 +52,10 @@ def test_mock_job_card_shape():
     assert r.status_code == 200
     body = r.json()
     assert body["status"] == "draft"
-    assert body["fields"]["payment_amount"] == "120"  # Decimal serialized as string
+    assert body["fields"]["payment_amount"] == "120.00"  # Decimal as string, 2 decimals
     assert body["fields"]["work_date"] == "2026-12-13"
     # start_time etc. are optional fields now; the mock still fills them
-    assert body["fields"]["start_time"] == "08:00:00"
+    assert body["fields"]["start_time"] == "08:00"
     # payment_deadline is now required and the mock leaves it null
     assert body["missing_fields"] == ["payment_deadline"]
     # scam_flags is gone, replaced by risk_assessment

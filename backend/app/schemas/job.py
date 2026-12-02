@@ -2,12 +2,33 @@
 from datetime import date, datetime, time
 from decimal import Decimal
 from enum import Enum
-from typing import Optional
+from typing import Annotated, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_serializer
+from pydantic.json_schema import WithJsonSchema
 
 from app.core.config import get_settings
+
+
+def _serialize_money(value: Optional[Decimal]) -> Optional[str]:
+    return None if value is None else f"{value:.2f}"
+
+
+def _serialize_hhmm(value: Optional[time]) -> Optional[str]:
+    return None if value is None else value.strftime("%H:%M")
+
+
+MoneyField = Annotated[
+    Optional[Decimal],
+    # The wire format is a string ("120.00"); JSON Schema must agree with the
+    # field_serializer below, or consumers would validate numbers.
+    WithJsonSchema({"anyOf": [{"type": "string"}, {"type": "null"}]}),
+]
+TimeField = Annotated[
+    Optional[time],
+    WithJsonSchema({"anyOf": [{"type": "string", "pattern": "HH:MM"}, {"type": "null"}]}),
+]
 
 
 class PaymentUnit(str, Enum):
@@ -60,18 +81,19 @@ class JobFields(BaseModel):
 
     Rule: if something is not in the text, return null. Never guess.
     Money fields are Decimal, never float, to avoid rounding surprises.
+    On the wire: money as "120.00" (2 decimals), times as "HH:MM".
     """
     job_title: Optional[str] = None
     job_description: Optional[str] = None
     hiring_party: Optional[str] = None          # person or company giving the job
     worker_name: Optional[str] = None
     work_date: Optional[date] = None            # "YYYY-MM-DD"
-    start_time: Optional[time] = None           # "HH:MM"
-    end_time: Optional[time] = None             # "HH:MM"
+    start_time: TimeField = None                # "HH:MM"
+    end_time: TimeField = None                  # "HH:MM"
     working_duration: Optional[str] = None      # free text, e.g. "8 hours"
     work_location: Optional[str] = None
     responsibilities: Optional[str] = None      # what the worker must do / bring
-    payment_amount: Optional[Decimal] = None    # number only, no "RM", e.g. 120
+    payment_amount: MoneyField = None           # string with 2 decimals, e.g. "120.00"
     payment_unit: Optional[PaymentUnit] = None
     currency: str = "MYR"
     payment_method: Optional[PaymentMethod] = None
@@ -80,6 +102,14 @@ class JobFields(BaseModel):
     benefits: Optional[str] = None              # meals, transport, insurance, etc.
     source_quotes: dict[str, str] = Field(default_factory=dict)  # field name -> short quote from the chat
     uncertain_fields: list[str] = Field(default_factory=list)    # fields the extractor is unsure about
+
+    @field_serializer("payment_amount")
+    def _serialize_payment_amount(self, value: Optional[Decimal]) -> Optional[str]:
+        return _serialize_money(value)
+
+    @field_serializer("start_time", "end_time")
+    def _serialize_times(self, value: Optional[time]) -> Optional[str]:
+        return _serialize_hhmm(value)
 
 
 def compute_missing_fields(fields: JobFields, required: Optional[list[str]] = None) -> list[str]:
