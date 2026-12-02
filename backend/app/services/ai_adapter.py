@@ -118,7 +118,11 @@ def extract(text: str, today: Optional[str] = None) -> JobFields:
 
         return mock_extract(text)
 
-    provider = get_provider()
+    try:
+        provider = get_provider()
+    except AIEngineNotInstalled:
+        logger.error("ai_engine not installed; set USE_MOCK_AI=true or install ai_engine")
+        raise HTTPException(status_code=503, detail=SERVICE_UNAVAILABLE_DETAIL) from None
     result = _run_with_timeout(provider, text, today)
 
     if isinstance(result, TimeoutError):

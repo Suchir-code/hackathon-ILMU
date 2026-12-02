@@ -270,3 +270,19 @@ def test_today_kuala_lumpur_format():
     import re
 
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", value)
+
+
+def test_ai_engine_not_installed_in_extract_maps_to_503(monkeypatch, caplog):
+    """get_provider() raising AIEngineNotInstalled must surface as 503, not 500."""
+    from app.services import ai_adapter
+
+    _set_mock_mode(monkeypatch, False)
+    monkeypatch.setitem(sys.modules, "ai_engine", None)  # unimportable
+
+    with caplog.at_level("ERROR"), pytest.raises(HTTPException) as exc_info:
+        ai_adapter.extract("job text")
+
+    assert exc_info.value.status_code == 503
+    assert exc_info.value.detail == "AI service is unavailable. Please try again."
+    assert "ai_engine not installed" in caplog.text
+    assert "USE_MOCK_AI=true or install ai_engine" in caplog.text

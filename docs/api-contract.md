@@ -380,6 +380,53 @@ The two public `/confirm/{token}` endpoints allow 20 requests per minute per IP;
 
 ---
 
+## Part G — Change detection and revisions (SRS 9.2, FR-032 to FR-038)
+
+**Auth required** everywhere; ownership checked (404 for others' agreements).
+
+### POST /api/v1/agreements/{id}/changes/analyse
+
+Body: `{"text": "..."}` (1–10,000 chars) — a new message from the hiring party that may revise the agreed terms. Requires a confirmed version; otherwise `409 {"detail": "No confirmed version to compare against."}`.
+
+The pipeline: mask → AI extraction (TODO: delegate to ai_engine's `extract_proposed_changes` when available) → deterministic comparison against the latest confirmed version. **Only fields the new message actually states participate** — omitted or repeated terms are never changes (E2E-009). Money compares as Decimal, strings trimmed and case-insensitive.
+
+Response when changes exist:
+
+```json
+{
+  "change_id": "...",
+  "changes": [
+    {
+      "field": "payment_amount",
+      "type": "payment_decrease",
+      "old": "150.00",
+      "new": "120.00",
+      "explanation_bm": "Bayaran dikurangkan dari RM150.00 ke RM120.00 (-RM30.00)",
+      "explanation_en": "Payment decreased from RM150.00 to RM120.00 (-RM30.00)"
+    }
+  ],
+  "message": "1 change(s) detected. Review and accept or reject each one."
+}
+```
+
+Change types: `payment_decrease`, `payment_increase`, `working_hours_change` (with `hours_delta` when both times exist), `responsibilities_added`, `payment_deadline_change`, `location_change`, `other_change`. Explanations use only actual values — nothing invented. When changes exist, the agreement moves to `revision_pending` and the change is saved with `review_status: pending`.
+
+When nothing changed, **nothing is saved** and the response is `{"change_id": null, "changes": [], "message": "No changes to the agreed terms were found."}`.
+
+### POST /api/v1/agreements/{id}/revisions
+
+Body: `{"change_id": "...", "decision": "accept" | "reject"}`.
+
+- **accept**: creates version N+1 = latest confirmed fields + the accepted new values (unlocked — it needs a fresh confirmation link), sets `current_version_id`, marks the change `accepted` with its `proposed_version_id`. The old confirmed version stays locked and unchanged. Response includes the new `version`.
+- **reject**: marks the change `rejected`; nothing else changes. When no other pending changes remain, the agreement returns to its previously confirmed state.
+- `409` when the change was already reviewed; `404` for missing/other-user changes.
+
+### GET /api/v1/agreements/{id}/changes
+
+The change list, newest first: `{id, changed_fields, review_status, proposed_version_id, created_at}`.
+
+---
+
 ## Available now
 
 - `GET /api/v1/health` → `{"status": "ok"}`

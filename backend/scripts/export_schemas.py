@@ -20,6 +20,13 @@ from app.schemas.agreements import (  # noqa: E402
     CreateAgreementRequest,
     UpdateDraftRequest,
 )
+from app.schemas.changes import (  # noqa: E402
+    AnalyseChangesRequest,
+    AnalyseChangesResponse,
+    ChangeRecord,
+    RevisionDecisionRequest,
+    RevisionDecisionResponse,
+)
 from app.schemas.confirmations import (  # noqa: E402
     AcknowledgementRequest,
     AcknowledgementResponse,
@@ -54,6 +61,11 @@ TARGETS = [
     (AcknowledgementRequest, "acknowledgement_request.schema.json"),
     (AcknowledgementResponse, "acknowledgement_response.schema.json"),
     (ClarificationRequest, "clarification_request.schema.json"),
+    (AnalyseChangesRequest, "changes_analyse_request.schema.json"),
+    (AnalyseChangesResponse, "changes_analyse_response.schema.json"),
+    (RevisionDecisionRequest, "revision_decision_request.schema.json"),
+    (RevisionDecisionResponse, "revision_decision_response.schema.json"),
+    (ChangeRecord, "change_record.schema.json"),
 ]
 
 

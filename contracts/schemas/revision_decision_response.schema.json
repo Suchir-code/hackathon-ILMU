@@ -1,0 +1,44 @@
+{
+  "properties": {
+    "decision": {
+      "enum": [
+        "accept",
+        "reject"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "review_status": {
+      "title": "Review Status",
+      "type": "string"
+    },
+    "version": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Version"
+    },
+    "status": {
+      "title": "Status",
+      "type": "string"
+    },
+    "message": {
+      "title": "Message",
+      "type": "string"
+    }
+  },
+  "required": [
+    "decision",
+    "review_status",
+    "status",
+    "message"
+  ],
+  "title": "RevisionDecisionResponse",
+  "type": "object"
+}

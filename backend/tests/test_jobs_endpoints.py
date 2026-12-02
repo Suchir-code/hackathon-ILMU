@@ -221,9 +221,11 @@ def test_analyse_passes_today_to_extractor(authed):
     """The endpoint passes Asia/Kuala_Lumpur today into the extractor."""
     from app.schemas.job import JobFields
 
-    with patch("app.api.jobs.extract_job_information") as mock_extract, patch(
-        "app.api.jobs.jobs_repo"
-    ) as mock_jobs, patch("app.api.jobs.risk_repo"):
+    with (
+        patch("app.api.jobs.extract_job_information") as mock_extract,
+        patch("app.api.jobs.jobs_repo") as mock_jobs,
+        patch("app.api.jobs.risk_repo"),
+    ):
         mock_extract.return_value = JobFields(job_title="Crew")
         mock_jobs.create_submission.return_value = _mock_repo_submission()
         r = client.post("/api/v1/jobs/analyse", json={"text": "some job"}, headers=_auth_header())
@@ -237,9 +239,11 @@ def test_analyse_ai_503_saves_nothing(authed):
     """ProviderError from the adapter -> 503, and no repository call."""
     from fastapi import HTTPException
 
-    with patch("app.api.jobs.extract_job_information") as mock_extract, patch(
-        "app.api.jobs.jobs_repo"
-    ) as mock_jobs, patch("app.api.jobs.risk_repo") as mock_risk:
+    with (
+        patch("app.api.jobs.extract_job_information") as mock_extract,
+        patch("app.api.jobs.jobs_repo") as mock_jobs,
+        patch("app.api.jobs.risk_repo") as mock_risk,
+    ):
         mock_extract.side_effect = HTTPException(
             status_code=503, detail="AI service is unavailable. Please try again."
         )
