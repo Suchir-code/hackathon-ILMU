@@ -1,0 +1,30 @@
+# Legal routing source of truth for the rights endpoint.
+#
+# Each key ("gig_workers_act", "employment_act", "general") maps to a LIST of
+# rights items. The API only returns items whose verified flag is true, so all
+# entries below are hidden until a teammate verifies each law against its
+# official source.
+
+gig_workers_act:
+  - law: "Gig Workers Act"
+    title: "PLACEHOLDER — Gig Workers Act title"
+    summary: "PLACEHOLDER — Summary of gig worker rights under the Act. Not yet verified."
+    source_name: "PLACEHOLDER — Official source name"
+    source_url: "https://example.com/placeholder"
+    verified: false
+
+employment_act:
+  - law: "Employment Act"
+    title: "PLACEHOLDER — Employment Act title"
+    summary: "PLACEHOLDER — Summary of part-time employee rights under the Act. Not yet verified."
+    source_name: "PLACEHOLDER — Official source name"
+    source_url: "https://example.com/placeholder"
+    verified: false
+
+general:
+  - law: "General information"
+    title: "PLACEHOLDER — General worker rights title"
+    summary: "PLACEHOLDER — General rights information for this worker profile. Not yet verified."
+    source_name: "PLACEHOLDER — Official source name"
+    source_url: "https://example.com/placeholder"
+    verified: false

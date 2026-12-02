@@ -1,0 +1,323 @@
+# Dah Janji — API Contract (v0.2, 1 Dec)
+
+The SRS is the source of truth; this contract mirrors it. Please read and reply in the group if anything should change. Once we agree, we all follow this.
+
+All routes are prefixed with **`/api/v1`**.
+
+---
+
+## Part A — For the AI teammate: `extract_job_information(text) -> JobFields`
+
+**Input:** one string. This is the chat / job post text, **already masked** by the backend (IC and bank numbers replaced with `[IC]` and `[BANK]`).
+
+**Output:** one JSON object with exactly these keys. Unknown = `null`. Never guess.
+
+| Field | Type | Example | Notes |
+|---|---|---|---|
+| `job_title` | string or null | `"Event crew for a wedding"` | Short, 1 line |
+| `job_description` | string or null | `"Setup, usher, and cleanup"` | |
+| `hiring_party` | string or null | `"Encik Faiz (Faiz Events)"` | Person or company giving the job |
+| `worker_name` | string or null | `"Aina"` | |
+| `work_date` | string or null | `"2026-12-13"` | **Always `YYYY-MM-DD`** |
+| `start_time` | string or null | `"08:00"` | **Always `HH:MM`** (24h) |
+| `end_time` | string or null | `"18:00"` | Same format |
+| `working_duration` | string or null | `"10 hours"` | Free text |
+| `work_location` | string or null | `"Dewan Seri Kembangan"` | |
+| `responsibilities` | string or null | `"Wear black shirt, arrive 7:45am"` | What the worker must do / bring |
+| `payment_amount` | string or null | `"120.00"` | **Exactly 2 decimal places, no `"RM"`, no commas.** The backend stores it as `Decimal` and serializes as a string — never send a float |
+| `payment_unit` | one of `hour` `day` `week` `month` `job`, or null | `"day"` | `job` = fixed price for whole job |
+| `currency` | string | `"MYR"` | Always `"MYR"` for now |
+| `payment_method` | one of `bank_transfer` `cash` `ewallet` `other`, or null | `"bank_transfer"` | TNG / GrabPay / DuitNow QR = `ewallet` |
+| `payment_deadline` | string or null | `"2026-12-20"` | `YYYY-MM-DD`. Only if a real date can be worked out |
+| `additional_terms` | string or null | `"bayar lepas event"` | Original wording about payment or other terms |
+| `benefits` | string or null | `"Lunch provided"` | Meals, transport, insurance, etc. |
+| `source_quotes` | object | `{"payment_amount": "RM120 sehari"}` | Field name → short quote from the chat that supports it |
+| `uncertain_fields` | list of strings | `["payment_deadline"]` | Fields you filled but are not sure about |
+
+### Rules
+
+1. **If it is not in the text, return `null`. Never guess.** For example, "bayar lepas event" → `payment_deadline: null`, `additional_terms: "bayar lepas event"`.
+2. Money fields are handled as `Decimal` on the backend and serialized with exactly 2 decimal places (`"120.00"`) — never send floats with rounding artifacts (e.g. `120.00000001`).
+3. `start_time` / `end_time` are serialized as `"HH:MM"` (24h, no seconds), e.g. `"08:00"`, `"18:30"`.
+4. Machine-readable versions of these shapes live in `contracts/schemas/` (JSON Schema, regenerated with `backend/scripts/export_schemas.py`); example payloads live in `contracts/examples/`.
+5. Return only JSON. No markdown, no explanation.
+6. Bahasa Melayu, English, Manglish, and mixed text must all work.
+7. Relative dates ("Sabtu ni", "next Friday") need a reference date. The backend will send today's date as a second argument later: `extract_job_information(text, today="2026-12-01")`.
+8. **Do not** calculate `missing_fields`. The backend does that.
+9. The backend validates your output with Pydantic. Wrong types (e.g. `"RM120"` in `payment_amount`) will be rejected.
+
+### Full example
+
+Input:
+```
+Hi Aina, Sabtu 13 Dis ada wedding kat Dewan Seri Kembangan. Crew 8am-6pm, RM120 sehari.
+Pakai baju hitam, datang 7.45. Bayar lepas event, transfer bank.
+```
+
+Output:
+```json
+{
+  "job_title": "Event crew for a wedding",
+  "job_description": "Setup, usher, and cleanup for a wedding reception",
+  "hiring_party": null,
+  "worker_name": "Aina",
+  "work_date": "2026-12-13",
+  "start_time": "08:00",
+  "end_time": "18:00",
+  "working_duration": "10 hours",
+  "work_location": "Dewan Seri Kembangan",
+  "responsibilities": "Wear black shirt, arrive 7:45am",
+  "payment_amount": "120.00",
+  "payment_unit": "day",
+  "currency": "MYR",
+  "payment_method": "bank_transfer",
+  "payment_deadline": null,
+  "additional_terms": "bayar lepas event",
+  "benefits": null,
+  "source_quotes": {"payment_amount": "RM120 sehari", "additional_terms": "Bayar lepas event"},
+  "uncertain_fields": []
+}
+```
+
+---
+
+## Part B — For the frontend teammate: the Job Card
+
+Every agreement endpoint returns this object.
+
+```json
+{
+  "agreement_id": "6b1f2c1e-4c1a-4f57-9a8e-2d3c5b7e9f10",
+  "version": 1,
+  "status": "draft",
+  "fields": { "...": "same JobFields object as Part A" },
+  "missing_fields": [],
+  "risk_assessment": {
+    "assessment_status": "no_warning_signs_identified",
+    "indicators": []
+  },
+  "confirm_url": null,
+  "created_at": "2026-12-01T14:30:00Z",
+  "confirmed_at": null
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `agreement_id` | UUID. Use in URLs like `/api/v1/agreements/{id}` |
+| `version` | Starts at 1. Goes up each time a change is accepted |
+| `status` | One of: `draft`, `awaiting_confirmation`, `confirmation_recorded`, `acknowledgement_submitted`, `revision_pending`, `cancelled` |
+| `fields` | The job details (Part A) |
+| `missing_fields` | Field names to highlight in red ("Belum dinyatakan") |
+| `risk_assessment` | Risk summary (below); replaces the old `scam_flags` |
+| `confirm_url` | Link to send to the hiring party. Only set when status is `awaiting_confirmation` |
+| `created_at`, `confirmed_at` | ISO 8601, UTC. Convert to Malaysia time for display |
+
+### Risk assessment
+
+```json
+{
+  "assessment_status": "warning_signs_detected",
+  "indicators": [
+    {
+      "type": "upfront_payment_request",
+      "explanation": "The hiring party asks the worker to pay before starting.",
+      "evidence": "\"Deposit RM50 dulu sebelum confirm\""
+    }
+  ]
+}
+```
+
+- `assessment_status` is one of `warning_signs_detected`, `more_information_required`, `no_warning_signs_identified` (default: `no_warning_signs_identified`). Any other value is rejected with 422.
+- `indicators` is a list of `{type, explanation, evidence}` objects; `explanation` is required, `evidence` is optional (null when there is no quote). Empty list when there is nothing to report. An indicator without `explanation` is rejected with 422.
+
+### Display tips
+
+- Money: show `payment_amount` as `RM120.00 / hari` using `payment_unit`.
+- Dates: show `2026-12-13` as `13 Dis 2026`.
+- Once `status` is `confirmation_recorded`, the card is **read-only**. Edits create a new version.
+
+### Required fields (used to compute `missing_fields`)
+
+`job_title`, `job_description`, `hiring_party`, `work_date`, `payment_amount`, `payment_unit`, `payment_method`, `payment_deadline`
+
+`start_time`, `end_time`, and `work_location` are optional fields — the extractor still fills them when present in the text, but they don't count toward `missing_fields`.
+
+This list is configurable in `backend/app/core/config.py` (`required_fields`). It reflects what our product asks the worker to confirm before proceeding — it is **not** a claim about any law's mandatory terms.
+
+### Errors
+
+All errors use the same shape, `{"detail": "message"}`, with the usual HTTP codes (400, 401, 404, 422, 500, 503). Validation errors are collapsed into a single readable string, never FastAPI's default array.
+
+### Authentication
+
+Private endpoints (agreements, submissions — everything except `/health`, `/ready`, `/rights`, and the public confirm page) require a Supabase JWT:
+
+```
+Authorization: Bearer <supabase-access-token>
+```
+
+A missing or invalid token returns `401 {"detail": "Not authenticated."}`. Tokens are never logged. Public endpoints stay open so the hiring party's confirm page and the health probes work without a login.
+
+### Privacy
+
+Before text is stored or sent to the AI, the backend masks Malaysian IC numbers as `[IC]` and bank account numbers as `[BANK]`. Phone numbers, money amounts, and dates are left untouched.
+
+---
+
+## Part C — Legal rights routing
+
+`GET /api/v1/rights?is_citizen_pr=&worker_type=`
+
+- `is_citizen_pr`: `true` / `false` / omitted
+- `worker_type`: `per_job` / `part_time_employee` / omitted
+
+Routing is rule-based (no AI):
+
+| Condition | Routing result |
+|---|---|
+| `worker_type = part_time_employee` (any nationality) | `employment_act` |
+| `is_citizen_pr = true` **and** `worker_type = per_job` | `gig_workers_act` |
+| anything else (including unknown inputs) | `general` |
+
+Response:
+
+```json
+{
+  "routing": "gig_workers_act",
+  "rights": [
+    {
+      "law": "Gig Workers Act",
+      "title": "…",
+      "summary": "…",
+      "source_name": "…",
+      "source_url": "…",
+      "verified": true
+    }
+  ],
+  "disclaimer": "General information, not legal advice."
+}
+```
+
+The rights content lives in `backend/app/core/legal_rights.yaml`, where each routing key maps to a list of items. **Only items with `verified: true` are returned** — so `rights` is an empty list `[]` for now, since every item is a placeholder pending verification against its official source. The routing result and the disclaimer are always included.
+
+---
+
+## Part D — Job analysis (SRS 9.1)
+
+**Auth required** for both endpoints (`Authorization: Bearer <supabase-access-token>`).
+
+### POST /api/v1/jobs/analyse
+
+Body:
+
+```json
+{
+  "text": "Hi Aina, Sabtu 13 Dis ada wedding... RM120 sehari, bayar lepas event.",
+  "source_type": "text"
+}
+```
+
+- `text`: required, 1–10,000 characters (whitespace-only is rejected with 422). Only `"text"` is accepted for now.
+- The pipeline: mask IC/bank numbers → extract fields → compute `missing_fields` → run the rule-based risk check → save the submission and the risk assessment.
+- Only **masked** text is ever stored or sent to the AI extractor (`[IC]` / `[BANK]`).
+- If the AI extraction fails, **nothing is saved** (500 `{"detail": "Internal server error."}`).
+
+Response (`200`):
+
+```json
+{
+  "job_id": "6b1f2c1e-4c1a-4f57-9a8e-2d3c5b7e9f10",
+  "fields": { "...": "same JobFields object as Part A" },
+  "missing_fields": ["payment_deadline"],
+  "risk_assessment": { "...": "as Part B" }
+}
+```
+
+Risk rules (rule-based, no AI): upfront payment / deposit / "yuran pendaftaran" requests, OTP or bank login requests, suspicious links (shortened URLs), unrealistic pay claims, requests for IC photos. Each hit produces one indicator with a human explanation and the masked evidence snippet.
+
+### GET /api/v1/jobs/{job_id}
+
+Returns the same shape as the analyse response. `404 {"detail": "Job not found."}` when the job doesn't exist **or belongs to another user** (no way to probe other users' job ids).
+
+---
+
+## Part E — Agreements (SRS 9.2)
+
+**Auth required** for every endpoint in this part. Every request verifies ownership: a missing agreement *or one belonging to another user* returns `404 {"detail": "Agreement not found."}` (E2E-012 — job/agreement ids cannot be probed).
+
+### POST /api/v1/agreements
+
+Body:
+
+```json
+{
+  "job_id": "7c2d3e4f-...",
+  "fields": { "...": "JobFields as Part A, after the worker reviewed them" }
+}
+```
+
+Creates the agreement (`status: draft`) and version 1 from the worker-reviewed fields, then sets `current_version_id`. `404 {"detail": "Job not found."}` when the job is missing or someone else's. If the version insert fails, the agreement row is rolled back — no orphans. Response: the Job Card (Part B).
+
+### GET /api/v1/agreements
+
+The user's agreements, newest first. Rows carry just enough for a list view:
+
+```json
+[
+  {
+    "id": "6b1f2c1e-...",
+    "job_title": "Event crew for a wedding",
+    "hiring_party": "Encik Faiz (Faiz Events)",
+    "status": "draft",
+    "updated_at": "2026-12-02T14:30:00Z"
+  }
+]
+```
+
+### GET /api/v1/agreements/{id}
+
+The full Job Card (Part B) for the current version.
+
+### PATCH /api/v1/agreements/{id}/draft
+
+Body: `{"fields": {...}}` — the full replacement of the draft's JobFields. Allowed only while the agreement is still `draft` **and** the current version is not locked. Otherwise `409 {"detail": "Agreement is no longer a draft."}`. Response: the updated Job Card.
+
+### GET /api/v1/agreements/{id}/versions
+
+All versions, newest first (proposed changes are stored separately, not as versions):
+
+```json
+[
+  { "id": "...", "version_number": 2, "is_locked": false, "created_at": "..." },
+  { "id": "...", "version_number": 1, "is_locked": true, "created_at": "..." }
+]
+```
+
+### Status transitions
+
+Validated by `backend/app/services/agreement_status.py`:
+
+- `draft` → `awaiting_confirmation` → `confirmation_recorded` / `revision_pending`
+- `revision_pending` → `awaiting_confirmation`
+- `confirmation_recorded` → `acknowledgement_submitted` / `revision_pending`
+- any non-cancelled status → `cancelled`
+- everything else (skipping steps, no-ops, reviving a cancelled agreement) → `409 {"detail": "..."}`
+
+---
+
+## Available now
+
+- `GET /api/v1/health` → `{"status": "ok"}`
+- `GET /api/v1/ready` → `{"status": "ready"}`, or `503` `{"detail": "Supabase connection unavailable."}` when the database check fails
+- `GET /api/v1/rights` → legal routing (Part C)
+- `POST /api/v1/jobs/analyse` → analyse a job post (Part D, **auth required**)
+- `GET /api/v1/jobs/{job_id}` → fetch a previous analysis (Part D, **auth required**)
+- `POST /api/v1/agreements` → create an agreement from a job (Part E, **auth required**)
+- `GET /api/v1/agreements` → list agreements (Part E, **auth required**)
+- `GET /api/v1/agreements/{id}` → full Job Card (Part E, **auth required**)
+- `PATCH /api/v1/agreements/{id}/draft` → edit a draft (Part E, **auth required**)
+- `GET /api/v1/agreements/{id}/versions` → version history (Part E, **auth required**)
+- `GET /api/v1/mock/job-card` → a sample Job Card so you can build the UI today
+
+Endpoints coming next (3 Dec): `POST /api/v1/inputs` (image/audio/WhatsApp sources), `POST /api/v1/agreements/{id}/confirmations` (send the confirm link), `GET/POST /api/v1/confirm/{token}` (public confirm page), status-transition endpoints.

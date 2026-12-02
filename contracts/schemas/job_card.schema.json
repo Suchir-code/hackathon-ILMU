@@ -1,0 +1,383 @@
+{
+  "$defs": {
+    "AgreementStatus": {
+      "enum": [
+        "draft",
+        "awaiting_confirmation",
+        "confirmation_recorded",
+        "acknowledgement_submitted",
+        "revision_pending",
+        "cancelled"
+      ],
+      "title": "AgreementStatus",
+      "type": "string"
+    },
+    "AssessmentStatus": {
+      "enum": [
+        "warning_signs_detected",
+        "more_information_required",
+        "no_warning_signs_identified"
+      ],
+      "title": "AssessmentStatus",
+      "type": "string"
+    },
+    "JobFields": {
+      "description": "What the extractor returns: extract_job_information(text) -> JobFields.\n\nRule: if something is not in the text, return null. Never guess.\nMoney fields are Decimal, never float, to avoid rounding surprises.\nOn the wire: money as \"120.00\" (2 decimals), times as \"HH:MM\".",
+      "properties": {
+        "job_title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Job Title"
+        },
+        "job_description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Job Description"
+        },
+        "hiring_party": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hiring Party"
+        },
+        "worker_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Worker Name"
+        },
+        "work_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Work Date"
+        },
+        "start_time": {
+          "anyOf": [
+            {
+              "pattern": "HH:MM",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start Time"
+        },
+        "end_time": {
+          "anyOf": [
+            {
+              "pattern": "HH:MM",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Time"
+        },
+        "working_duration": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Working Duration"
+        },
+        "work_location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Work Location"
+        },
+        "responsibilities": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Responsibilities"
+        },
+        "payment_amount": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Payment Amount"
+        },
+        "payment_unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PaymentUnit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "currency": {
+          "default": "MYR",
+          "title": "Currency",
+          "type": "string"
+        },
+        "payment_method": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PaymentMethod"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "payment_deadline": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Payment Deadline"
+        },
+        "additional_terms": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Additional Terms"
+        },
+        "benefits": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Benefits"
+        },
+        "source_quotes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Source Quotes",
+          "type": "object"
+        },
+        "uncertain_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Uncertain Fields",
+          "type": "array"
+        }
+      },
+      "title": "JobFields",
+      "type": "object"
+    },
+    "PaymentMethod": {
+      "enum": [
+        "bank_transfer",
+        "cash",
+        "ewallet",
+        "other"
+      ],
+      "title": "PaymentMethod",
+      "type": "string"
+    },
+    "PaymentUnit": {
+      "enum": [
+        "hour",
+        "day",
+        "week",
+        "month",
+        "job"
+      ],
+      "title": "PaymentUnit",
+      "type": "string"
+    },
+    "RiskAssessment": {
+      "description": "Rule-based risk summary that replaces the old scam_flags list.",
+      "properties": {
+        "assessment_status": {
+          "$ref": "#/$defs/AssessmentStatus",
+          "default": "no_warning_signs_identified"
+        },
+        "indicators": {
+          "items": {
+            "$ref": "#/$defs/RiskIndicator"
+          },
+          "title": "Indicators",
+          "type": "array"
+        }
+      },
+      "title": "RiskAssessment",
+      "type": "object"
+    },
+    "RiskIndicator": {
+      "description": "One rule-based warning sign: what fired, why, and the quote behind it.",
+      "properties": {
+        "type": {
+          "title": "Type",
+          "type": "string"
+        },
+        "explanation": {
+          "title": "Explanation",
+          "type": "string"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence"
+        }
+      },
+      "required": [
+        "type",
+        "explanation"
+      ],
+      "title": "RiskIndicator",
+      "type": "object"
+    }
+  },
+  "description": "What the backend returns to the frontend for one agreement.",
+  "properties": {
+    "agreement_id": {
+      "format": "uuid",
+      "title": "Agreement Id",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "integer"
+    },
+    "status": {
+      "$ref": "#/$defs/AgreementStatus"
+    },
+    "fields": {
+      "$ref": "#/$defs/JobFields"
+    },
+    "missing_fields": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Missing Fields",
+      "type": "array"
+    },
+    "risk_assessment": {
+      "$ref": "#/$defs/RiskAssessment"
+    },
+    "confirm_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Confirm Url"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "confirmed_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Confirmed At"
+    }
+  },
+  "required": [
+    "agreement_id",
+    "version",
+    "status",
+    "fields",
+    "missing_fields",
+    "created_at"
+  ],
+  "title": "JobCard",
+  "type": "object"
+}

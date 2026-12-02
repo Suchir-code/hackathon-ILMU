@@ -1,0 +1,210 @@
+"""End-to-end smoke test against a REAL running server and Supabase.
+
+Not part of pytest — run it manually once the stack is up:
+
+    cd backend
+    uvicorn app.main:app --reload            # in another terminal
+    python scripts/smoke_test.py             # defaults to http://localhost:8000
+
+Requires TEST_EMAIL / TEST_PASSWORD (and the Supabase creds) in backend/.env.
+The test user is created on the fly if it does not exist yet (Supabase
+sign-up), or signs in if it does.
+
+Prints one line per step with the status code and pass/fail. Never prints
+tokens, passwords, or full response bodies.
+"""
+import os
+import sys
+from pathlib import Path
+from urllib.parse import urlparse
+
+import httpx
+from dotenv import load_dotenv
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from app.core.config import get_settings  # noqa: E402
+
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
+BASE_URL = os.environ.get("SMOKE_BASE_URL", "http://localhost:8000")
+
+SAMPLE_TEXT = (
+    "Hi Aina, Sabtu 13 Dis ada wedding kat Dewan Seri Kembangan. Crew 8am-6pm, "
+    "RM120 sehari, bayar lepas event via bank transfer. Pakai baju hitam. "
+    "Untuk rekod, IC saya 990101-14-5678."
+)
+
+_results: list[tuple[str, int, bool]] = []
+
+
+def _step(name: str, status_code: int, ok: bool) -> None:
+    mark = "PASS" if ok else "FAIL"
+    print(f"{mark}  {name:<42} {status_code}")
+    _results.append((name, status_code, ok))
+
+
+def _expect(name: str, response: httpx.Response, *codes: int) -> bool:
+    ok = response.status_code in codes
+    _step(name, response.status_code, ok)
+    return ok
+
+
+def _get_tokens() -> tuple[str, str] | None:
+    """Sign up (if new) or sign in the test user; return (access_token, user_id)."""
+    settings = get_settings()
+    email = os.environ.get("TEST_EMAIL", "")
+    password = os.environ.get("TEST_PASSWORD", "")
+    if not email or not password:
+        print("FAIL  TEST_EMAIL / TEST_PASSWORD missing from .env")
+        return None
+
+    auth_url = f"{settings.supabase_url}/auth/v1"
+    headers = {"apikey": settings.supabase_anon_key, "Content-Type": "application/json"}
+    body = {"email": email, "password": password}
+
+    # Try sign-in first; fall back to sign-up for a brand-new test user.
+    for endpoint in ("token", "signup"):
+        try:
+            r = httpx.post(
+                f"{auth_url}/{endpoint}",
+                params={"grant_type": "password"} if endpoint == "token" else None,
+                headers=headers,
+                json=body,
+                timeout=15,
+            )
+        except httpx.HTTPError as exc:
+            print(f"FAIL  auth ({endpoint}) unreachable: {type(exc).__name__}")
+            return None
+        if r.status_code == 200:
+            data = r.json()
+            return data["access_token"], data["user"]["id"]
+        if endpoint == "token" and r.status_code in (400, 401, 422):
+            continue  # wrong password vs. unknown user: try signup
+        # Anything else (e.g. signup says 'already registered'): report and stop.
+        reason = r.json().get("msg") or r.json().get("error_description") or "unknown"
+        print(f"FAIL  auth ({endpoint}) {r.status_code}: {reason}")
+        return None
+    print("FAIL  auth: could not sign in or sign up")
+    return None
+
+
+def main() -> int:
+    print(f"smoke test against {BASE_URL}\n")
+
+    try:
+        health = httpx.get(f"{BASE_URL}/api/v1/health", timeout=10)
+    except httpx.HTTPError as exc:
+        print(f"FAIL  GET /api/v1/health  unreachable: {type(exc).__name__}")
+        print("\nserver not healthy — aborting (is it running? set SMOKE_BASE_URL)")
+        return 1
+    if not _expect("GET /api/v1/health", health, 200):
+        print("\nserver not healthy — aborting")
+        return 1
+
+    creds = _get_tokens()
+    if creds is None:
+        return 1
+    token, user_id = creds
+    auth = {"Authorization": f"Bearer {token}"}
+
+    # 1. analyse a job post (with an IC number that must be stored masked)
+    r = httpx.post(
+        f"{BASE_URL}/api/v1/jobs/analyse",
+        headers=auth,
+        json={"text": SAMPLE_TEXT, "source_type": "text"},
+        timeout=60,
+    )
+    if not _expect("POST /api/v1/jobs/analyse", r, 200):
+        return 1
+    job = r.json()
+    job_id = job["job_id"]
+
+    # The extractor is mocked and ignores the input, so the response can't
+    # prove masking. Read the stored row with the service-role client instead.
+    try:
+        from app.core.db import get_supabase
+
+        row = (
+            get_supabase()
+            .table("job_submissions")
+            .select("normalised_text")
+            .eq("id", job_id)
+            .limit(1)
+            .execute()
+            .data
+        )
+        stored = row[0]["normalised_text"] if row else ""
+        ok = "[IC]" in stored and "990101" not in stored
+        _step("  -> IC masked in stored text", 200, ok)
+    except Exception as exc:
+        _step("  -> IC masked in stored text", 0, False)
+        print(f"      (db read failed: {type(exc).__name__})")
+
+    # 2. read it back
+    r = httpx.get(f"{BASE_URL}/api/v1/jobs/{job_id}", headers=auth, timeout=15)
+    if not _expect("GET /api/v1/jobs/{id}", r, 200):
+        return 1
+    ok = r.json()["job_id"] == job_id
+    _step("  -> same job returned", 200, ok)
+
+    # 3. create an agreement from the analysed fields
+    r = httpx.post(
+        f"{BASE_URL}/api/v1/agreements",
+        headers=auth,
+        json={"job_id": job_id, "fields": job["fields"]},
+        timeout=30,
+    )
+    if not _expect("POST /api/v1/agreements", r, 200):
+        return 1
+    card = r.json()
+    agreement_id = card["agreement_id"]
+    ok = card["version"] == 1 and card["status"] == "draft"
+    _step("  -> v1 draft created", 200, ok)
+
+    # 4. list agreements
+    r = httpx.get(f"{BASE_URL}/api/v1/agreements", headers=auth, timeout=15)
+    _expect("GET /api/v1/agreements", r, 200)
+    if r.status_code == 200:
+        ok = any(a["id"] == agreement_id for a in r.json())
+        _step("  -> new agreement in list", 200, ok)
+
+    # 5. single agreement
+    r = httpx.get(f"{BASE_URL}/api/v1/agreements/{agreement_id}", headers=auth, timeout=15)
+    _expect("GET /api/v1/agreements/{id}", r, 200)
+    if r.status_code == 200:
+        ok = r.json()["fields"]["job_title"] is not None
+        _step("  -> current version embedded", 200, ok)
+
+    # 6. patch the draft (change payment_amount)
+    fields = card["fields"]
+    fields["payment_amount"] = "150.00"
+    r = httpx.patch(
+        f"{BASE_URL}/api/v1/agreements/{agreement_id}/draft",
+        headers=auth,
+        json={"fields": fields},
+        timeout=30,
+    )
+    _expect("PATCH /api/v1/agreements/{id}/draft", r, 200)
+    if r.status_code == 200:
+        ok = r.json()["fields"]["payment_amount"] == "150.00"
+        _step("  -> payment_amount updated", 200, ok)
+
+    # 7. versions
+    r = httpx.get(f"{BASE_URL}/api/v1/agreements/{agreement_id}/versions", headers=auth, timeout=15)
+    _expect("GET /api/v1/agreements/{id}/versions", r, 200)
+    if r.status_code == 200:
+        ok = [v["version_number"] for v in r.json()] == [1]
+        _step("  -> one version, newest first", 200, ok)
+
+    failed = [name for name, _, ok in _results if not ok]
+    print(f"\n{len(_results) - len(failed)}/{len(_results)} steps passed")
+    if failed:
+        print("failed steps:")
+        for name in failed:
+            print(f"  - {name}")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

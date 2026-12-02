@@ -1,0 +1,20 @@
+{
+  "properties": {
+    "text": {
+      "maxLength": 10000,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+    },
+    "source_type": {
+      "default": "text",
+      "title": "Source Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "text"
+  ],
+  "title": "AnalyseJobRequest",
+  "type": "object"
+}
