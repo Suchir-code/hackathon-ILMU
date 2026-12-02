@@ -16,7 +16,8 @@
 create table if not exists public.users (
     id                uuid primary key references auth.users(id) on delete cascade,
     display_name      text not null,
-    email             text not null unique,
+    -- Nullable: phone-only sign-ups have no email. Still unique when present.
+    email             text unique,
     preferred_language text not null default 'ms',
     is_citizen_pr     boolean,
     worker_type       text check (worker_type in ('per_job', 'part_time_employee')),
@@ -121,7 +122,9 @@ create table if not exists public.agreement_changes (
     id                    uuid primary key default gen_random_uuid(),
     agreement_id          uuid not null references public.agreements(id) on delete cascade,
     original_version_id   uuid not null references public.agreement_versions(id) on delete cascade,
-    proposed_version_id   uuid not null references public.agreement_versions(id) on delete cascade,
+    -- Null while the change is pending: the proposal lives in changed_fields,
+    -- and the new version row is created only after the worker accepts (FR-037).
+    proposed_version_id   uuid references public.agreement_versions(id) on delete set null,
     changed_fields        jsonb not null default '{}'::jsonb,
     explanation           text,
     review_status         text not null default 'pending'
@@ -159,23 +162,48 @@ create index if not exists idx_payments_agreement_id          on public.payments
 -- Lock enforcement: locked versions are immutable history
 -- =====================================================================
 
-create or replace function public.block_locked_version_changes()
+-- UPDATE only: DELETE stays open so cascades from agreements/users still work.
+create or replace function public.block_locked_version_update()
 returns trigger
 language plpgsql
 as $$
 begin
-    if exists (select 1 from public.agreement_versions v where v.id = coalesce(old.id, new.id) and v.is_locked) then
-        raise exception 'agreement_versions row % is locked and cannot be updated or deleted', coalesce(old.id, new.id)
+    if old.is_locked then
+        raise exception 'agreement_versions row % is locked and cannot be updated', old.id
             using errcode = 'raise_exception';
     end if;
-    return coalesce(new, old);
+    return new;
 end;
 $$;
 
-drop trigger if exists trg_agreement_versions_no_update on public.agreement_versions;
-create trigger trg_agreement_versions_no_update
-    before update or delete on public.agreement_versions
-    for each row execute function public.block_locked_version_changes();
+drop trigger if exists trg_agreement_versions_no_update_locked on public.agreement_versions;
+create trigger trg_agreement_versions_no_update_locked
+    before update on public.agreement_versions
+    for each row execute function public.block_locked_version_update();
+
+-- =====================================================================
+-- updated_at maintenance
+-- =====================================================================
+
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+    new.updated_at = now();
+    return new;
+end;
+$$;
+
+drop trigger if exists trg_users_set_updated_at on public.users;
+create trigger trg_users_set_updated_at
+    before update on public.users
+    for each row execute function public.set_updated_at();
+
+drop trigger if exists trg_agreements_set_updated_at on public.agreements;
+create trigger trg_agreements_set_updated_at
+    before update on public.agreements
+    for each row execute function public.set_updated_at();
 
 -- =====================================================================
 -- Auto-create the users row when an auth user signs up

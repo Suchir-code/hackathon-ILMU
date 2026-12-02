@@ -54,12 +54,12 @@ class ConfirmationStatus(str, Enum):
 class UserRow(BaseModel):
     id: UUID
     display_name: str
-    email: str
+    email: Optional[str] = None  # null for phone-only sign-ups; unique when present
     preferred_language: str = "ms"
     is_citizen_pr: Optional[bool] = None
     worker_type: Optional[str] = None  # 'per_job' | 'part_time_employee'
     created_at: datetime
-    updated_at: datetime
+    updated_at: datetime  # maintained by trg_users_set_updated_at
 
 
 class JobSubmissionRow(BaseModel):
@@ -79,7 +79,7 @@ class AgreementRow(BaseModel):
     current_version_id: Optional[UUID] = None
     latest_confirmed_version_id: Optional[UUID] = None
     created_at: datetime
-    updated_at: datetime
+    updated_at: datetime  # maintained by trg_agreements_set_updated_at
 
 
 class AgreementVersionRow(BaseModel):
@@ -110,7 +110,7 @@ class AgreementVersionRow(BaseModel):
     benefits: Optional[str] = None
     source_quotes: dict[str, str] = Field(default_factory=dict)
     uncertain_fields: list[str] = Field(default_factory=list)
-    is_locked: bool = False
+    is_locked: bool = False  # when true, UPDATE is blocked by the DB trigger
     created_at: datetime
 
 
@@ -140,7 +140,9 @@ class AgreementChangeRow(BaseModel):
     id: UUID
     agreement_id: UUID
     original_version_id: UUID
-    proposed_version_id: UUID
+    # Null while pending: the proposal lives in changed_fields; the new version
+    # row is created only after the worker accepts (FR-037).
+    proposed_version_id: Optional[UUID] = None
     changed_fields: dict = Field(default_factory=dict)
     explanation: Optional[str] = None
     review_status: ReviewStatus = ReviewStatus.pending
