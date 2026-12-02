@@ -1,6 +1,7 @@
 """Temporary endpoint so the frontend can build the job card UI today.
 Remove once POST /inputs and GET /agreements/{id} are live.
 """
+
 from datetime import datetime, timezone
 from uuid import uuid4
 

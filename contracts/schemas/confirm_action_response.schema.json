@@ -1,0 +1,17 @@
+{
+  "properties": {
+    "result": {
+      "enum": [
+        "confirmed",
+        "correction_requested"
+      ],
+      "title": "Result",
+      "type": "string"
+    }
+  },
+  "required": [
+    "result"
+  ],
+  "title": "ConfirmActionResponse",
+  "type": "object"
+}

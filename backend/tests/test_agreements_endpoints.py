@@ -1,6 +1,6 @@
 """Agreement endpoints with the repository layer and auth mocked — no Supabase."""
+
 import uuid
-from datetime import datetime, timezone
 from unittest.mock import patch
 
 import pytest
@@ -39,7 +39,9 @@ def _agreement_id():
     return str(uuid.uuid4())
 
 
-def _version_row(agreement_id, version_number=1, is_locked=False, job_title="Event crew for a wedding"):
+def _version_row(
+    agreement_id, version_number=1, is_locked=False, job_title="Event crew for a wedding"
+):
     return {
         "id": str(uuid.uuid4()),
         "agreement_id": agreement_id,
@@ -104,9 +106,10 @@ def _fields_payload():
 def test_create_agreement_happy_path(authed):
     job_id, agreement_id = _job_id(), _agreement_id()
     version = _version_row(agreement_id)
-    with patch("app.api.agreements.jobs_repo") as mock_jobs, patch(
-        "app.api.agreements.agreements_repo"
-    ) as mock_agreements:
+    with (
+        patch("app.api.agreements.jobs_repo") as mock_jobs,
+        patch("app.api.agreements.agreements_repo") as mock_agreements,
+    ):
         mock_jobs.get_submission_for_user.return_value = {"id": job_id, "user_id": USER_ID}
         mock_agreements.create_agreement.return_value = _agreement_row(agreement_id)
         mock_agreements.create_version.return_value = version
@@ -136,9 +139,10 @@ def test_create_agreement_happy_path(authed):
 
 
 def test_create_agreement_unknown_job_404(authed):
-    with patch("app.api.agreements.jobs_repo") as mock_jobs, patch(
-        "app.api.agreements.agreements_repo"
-    ) as mock_agreements:
+    with (
+        patch("app.api.agreements.jobs_repo") as mock_jobs,
+        patch("app.api.agreements.agreements_repo") as mock_agreements,
+    ):
         mock_jobs.get_submission_for_user.return_value = None
         r = client.post(
             "/api/v1/agreements",
@@ -171,9 +175,10 @@ def test_create_agreement_no_auth_401():
 
 def test_create_agreement_version_failure_deletes_orphan(authed, client_no_raise):
     job_id, agreement_id = _job_id(), _agreement_id()
-    with patch("app.api.agreements.jobs_repo") as mock_jobs, patch(
-        "app.api.agreements.agreements_repo"
-    ) as mock_agreements:
+    with (
+        patch("app.api.agreements.jobs_repo") as mock_jobs,
+        patch("app.api.agreements.agreements_repo") as mock_agreements,
+    ):
         mock_jobs.get_submission_for_user.return_value = {"id": job_id, "user_id": USER_ID}
         mock_agreements.create_agreement.return_value = _agreement_row(agreement_id)
         mock_agreements.create_version.side_effect = Exception("insert failed")
@@ -348,7 +353,9 @@ def test_update_draft_missing_404(authed):
 
 
 def test_update_draft_no_auth_401():
-    r = client.patch(f"/api/v1/agreements/{_agreement_id()}/draft", json={"fields": _fields_payload()})
+    r = client.patch(
+        f"/api/v1/agreements/{_agreement_id()}/draft", json={"fields": _fields_payload()}
+    )
     assert r.status_code == 401
 
 

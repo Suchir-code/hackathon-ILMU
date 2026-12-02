@@ -1,4 +1,5 @@
 """Endpoint tests via TestClient."""
+
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -68,17 +69,44 @@ def test_mock_job_card_uses_srs_field_names():
     r = client.get("/api/v1/mock/job-card")
     fields = r.json()["fields"]
     for name in [
-        "job_title", "job_description", "hiring_party", "worker_name", "work_date",
-        "start_time", "end_time", "working_duration", "work_location", "responsibilities",
-        "payment_amount", "payment_unit", "currency", "payment_method",
-        "payment_deadline", "additional_terms", "benefits",
-        "source_quotes", "uncertain_fields",
+        "job_title",
+        "job_description",
+        "hiring_party",
+        "worker_name",
+        "work_date",
+        "start_time",
+        "end_time",
+        "working_duration",
+        "work_location",
+        "responsibilities",
+        "payment_amount",
+        "payment_unit",
+        "currency",
+        "payment_method",
+        "payment_deadline",
+        "additional_terms",
+        "benefits",
+        "source_quotes",
+        "uncertain_fields",
     ]:
         assert name in fields, f"missing SRS field {name}"
-    for old in ["client_name", "service_description", "location", "start_date",
-                "end_date", "work_hours", "rate_amount", "rate_unit", "total_amount",
-                "payment_due_date", "payment_terms_text", "deliverables",
-                "obligations", "revisions_allowed", "cancellation_terms"]:
+    for old in [
+        "client_name",
+        "service_description",
+        "location",
+        "start_date",
+        "end_date",
+        "work_hours",
+        "rate_amount",
+        "rate_unit",
+        "total_amount",
+        "payment_due_date",
+        "payment_terms_text",
+        "deliverables",
+        "obligations",
+        "revisions_allowed",
+        "cancellation_terms",
+    ]:
         assert old not in fields, f"legacy field {old} should be removed"
 
 

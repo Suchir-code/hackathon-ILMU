@@ -197,6 +197,105 @@ def main() -> int:
         ok = [v["version_number"] for v in r.json()] == [1]
         _step("  -> one version, newest first", 200, ok)
 
+    # 7b. clarification message for the missing fields (BM and EN)
+    for lang in ("ms", "en"):
+        r = httpx.post(
+            f"{BASE_URL}/api/v1/jobs/{job_id}/clarification",
+            headers=auth,
+            json={"language": lang},
+            timeout=30,
+        )
+        _expect(f"POST /jobs/{{id}}/clarification ({lang})", r, 200)
+        if r.status_code == 200:
+            body = r.json()
+            ok = body["missing_fields"] and body["message"]
+            _step(f"  -> {lang} template lists missing fields", 200, ok)
+
+    # 8. create a confirmation link (raw token appears once, in the URL)
+    r = httpx.post(f"{BASE_URL}/api/v1/agreements/{agreement_id}/confirmation", headers=auth, timeout=30)
+    if not _expect("POST /agreements/{id}/confirmation", r, 200):
+        return _finish()
+    confirm_url = r.json()["confirm_url"]
+    token = confirm_url.rsplit("/", 1)[-1]
+
+    # 9. public confirm view (no auth)
+    r = httpx.get(f"{BASE_URL}/api/v1/confirm/{token}", timeout=15)
+    _expect("GET /confirm/{token} (public)", r, 200)
+    if r.status_code == 200:
+        ok = "job_title" in r.json() and "agreement_id" not in r.json()
+        _step("  -> limited fields only", 200, ok)
+
+    # 10. public acknowledge
+    r = httpx.post(f"{BASE_URL}/api/v1/confirm/{token}", json={"action": "acknowledge"}, timeout=30)
+    _expect("POST /confirm/{token} acknowledge", r, 200)
+
+    # 11. the token is now used
+    r = httpx.get(f"{BASE_URL}/api/v1/confirm/{token}", timeout=15)
+    _expect("GET /confirm/{token} after use (404)", r, 404)
+
+    # 12. the agreement moved to confirmation_recorded
+    r = httpx.get(f"{BASE_URL}/api/v1/agreements/{agreement_id}", headers=auth, timeout=15)
+    _expect("GET /api/v1/agreements/{id}", r, 200)
+    if r.status_code == 200:
+        ok = r.json()["status"] == "confirmation_recorded"
+        _step("  -> status confirmation_recorded", 200, ok)
+
+    # 13. the version is locked -> PATCH draft must now 409
+    r = httpx.patch(
+        f"{BASE_URL}/api/v1/agreements/{agreement_id}/draft",
+        headers=auth,
+        json={"fields": fields},
+        timeout=30,
+    )
+    _expect("PATCH draft after confirm (409)", r, 409)
+
+    # 14. change detection: analyse a revision message against the confirmed
+    # version. NOTE: the mock extractor returns fixed fields identical to the
+    # confirmed terms, so real change detection needs the ILMU provider —
+    # this step exercises the endpoint flow (and normally reports no changes).
+    r = httpx.post(
+        f"{BASE_URL}/api/v1/agreements/{agreement_id}/changes/analyse",
+        headers=auth,
+        json={"text": "Update: bayaran jadi RM150 sehari, masa kerja 9am-6pm."},
+        timeout=60,
+    )
+    _expect("POST /agreements/{id}/changes/analyse", r, 200)
+    change_id = None
+    if r.status_code == 200:
+        body = r.json()
+        change_id = body.get("change_id")
+        ok = isinstance(body["changes"], list)
+        _step(f"  -> {len(body['changes'])} change(s) reported", 200, ok)
+
+    # 15. accept the change if one was returned (creates the next version)
+    if change_id:
+        r = httpx.post(
+            f"{BASE_URL}/api/v1/agreements/{agreement_id}/revisions",
+            headers=auth,
+            json={"change_id": change_id, "decision": "accept"},
+            timeout=30,
+        )
+        _expect("POST /agreements/{id}/revisions (accept)", r, 200)
+        if r.status_code == 200:
+            ok = r.json()["version"] is not None
+            _step("  -> new version created", 200, ok)
+
+    # 16. list the changes
+    r = httpx.get(f"{BASE_URL}/api/v1/agreements/{agreement_id}/changes", headers=auth, timeout=15)
+    _expect("GET /agreements/{id}/changes", r, 200)
+
+    # 17. version history reflects any accepted revision
+    r = httpx.get(f"{BASE_URL}/api/v1/agreements/{agreement_id}/versions", headers=auth, timeout=15)
+    _expect("GET /agreements/{id}/versions (final)", r, 200)
+    if r.status_code == 200:
+        numbers = [v["version_number"] for v in r.json()]
+        ok = numbers == sorted(numbers, reverse=True) and numbers[0] >= 1
+        _step("  -> versions newest first", 200, ok)
+
+    return _finish()
+
+
+def _finish() -> int:
     failed = [name for name, _, ok in _results if not ok]
     print(f"\n{len(_results) - len(failed)}/{len(_results)} steps passed")
     if failed:

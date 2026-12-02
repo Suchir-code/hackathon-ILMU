@@ -26,6 +26,39 @@ Unit tests are fully offline (Supabase is mocked). For an end-to-end check
 against a real server and Supabase, set `TEST_EMAIL` / `TEST_PASSWORD` in
 `.env`, start the server, then run `python scripts/smoke_test.py`.
 
+## Real-AI mode (ai_engine)
+
+Extraction defaults to the backend's own mock (`USE_MOCK_AI=true`). To use
+the AI teammate's engine (branch `feature/ai-engine`):
+
+```bash
+git clone <ai-engine-repo> ../ai_engine   # or fetch the feature branch
+pip install -e ..                         # from backend/, installs ai_engine in editable mode
+```
+
+Then set `USE_MOCK_AI=false` and, in `.env`:
+
+```
+AI_ENGINE_PROVIDER=ilmu            # or mock
+AI_ENGINE_ILMU_API_KEY=<key>
+```
+
+The backend picks the provider via `ai_engine.providers.get_provider()` (the
+factory) and falls back to `MockAIProvider` when the factory is absent. If
+`ai_engine` isn't installed, the backend returns a controlled error instead
+of crashing at import time. AI failures never save anything: extraction runs
+before any repository call (422 invalid input / 503 unavailable / 502 invalid
+AI response).
+
+## Lint
+
+```bash
+ruff check .
+```
+
+Configuration lives in `ruff.toml` (line length 100). `ruff format .` is the
+canonical formatter.
+
 ## Structure
 
 ```

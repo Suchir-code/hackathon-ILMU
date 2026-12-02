@@ -6,6 +6,7 @@ Run from backend/:
 The generated files are the machine-readable contract shared with the frontend
 and AI teammates; docs/api-contract.md is the human-readable version.
 """
+
 import json
 import sys
 from pathlib import Path
@@ -19,8 +20,27 @@ from app.schemas.agreements import (  # noqa: E402
     CreateAgreementRequest,
     UpdateDraftRequest,
 )
+from app.schemas.changes import (  # noqa: E402
+    AnalyseChangesRequest,
+    AnalyseChangesResponse,
+    ChangeRecord,
+    RevisionDecisionRequest,
+    RevisionDecisionResponse,
+)
+from app.schemas.confirmations import (  # noqa: E402
+    AcknowledgementRequest,
+    AcknowledgementResponse,
+    ConfirmActionRequest,
+    ConfirmActionResponse,
+    ConfirmationLinkResponse,
+    ConfirmView,
+)
 from app.schemas.job import JobCard, JobFields, RiskAssessment  # noqa: E402
-from app.schemas.jobs import AnalyseJobRequest, AnalyseJobResponse  # noqa: E402
+from app.schemas.jobs import (  # noqa: E402
+    AnalyseJobRequest,
+    AnalyseJobResponse,
+    ClarificationRequest,
+)
 
 OUTPUT_DIR = Path(__file__).resolve().parents[2] / "contracts" / "schemas"
 
@@ -34,6 +54,18 @@ TARGETS = [
     (AgreementSummary, "agreement_summary.schema.json"),
     (AgreementVersionSummary, "agreement_version_summary.schema.json"),
     (UpdateDraftRequest, "agreement_update_draft_request.schema.json"),
+    (ConfirmationLinkResponse, "confirmation_link.schema.json"),
+    (ConfirmView, "confirm_view.schema.json"),
+    (ConfirmActionRequest, "confirm_action_request.schema.json"),
+    (ConfirmActionResponse, "confirm_action_response.schema.json"),
+    (AcknowledgementRequest, "acknowledgement_request.schema.json"),
+    (AcknowledgementResponse, "acknowledgement_response.schema.json"),
+    (ClarificationRequest, "clarification_request.schema.json"),
+    (AnalyseChangesRequest, "changes_analyse_request.schema.json"),
+    (AnalyseChangesResponse, "changes_analyse_response.schema.json"),
+    (RevisionDecisionRequest, "revision_decision_request.schema.json"),
+    (RevisionDecisionResponse, "revision_decision_response.schema.json"),
+    (ChangeRecord, "change_record.schema.json"),
 ]
 
 

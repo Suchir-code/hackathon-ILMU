@@ -1,4 +1,5 @@
 """Agreement management endpoints (SRS 9.2, FR-024, FR-030, FR-031)."""
+
 import logging
 from uuid import UUID
 
@@ -13,8 +14,13 @@ from app.schemas.agreements import (
     CreateAgreementRequest,
     UpdateDraftRequest,
 )
-from app.schemas.job import AgreementStatus, JobCard, JobFields, RiskAssessment, compute_missing_fields
-from app.services.risk import assess_risk
+from app.schemas.job import (
+    AgreementStatus,
+    JobCard,
+    JobFields,
+    RiskAssessment,
+    compute_missing_fields,
+)
 
 logger = logging.getLogger("dahjanji.agreements")
 
@@ -23,10 +29,25 @@ router = APIRouter(prefix="/agreements", tags=["agreements"])
 # Columns on agreement_versions that mirror JobFields (everything except the
 # row's own metadata).
 VERSION_FIELD_COLUMNS = [
-    "job_title", "job_description", "hiring_party", "worker_name", "work_date",
-    "start_time", "end_time", "working_duration", "work_location", "responsibilities",
-    "payment_amount", "payment_unit", "currency", "payment_method", "payment_deadline",
-    "additional_terms", "benefits", "source_quotes", "uncertain_fields",
+    "job_title",
+    "job_description",
+    "hiring_party",
+    "worker_name",
+    "work_date",
+    "start_time",
+    "end_time",
+    "working_duration",
+    "work_location",
+    "responsibilities",
+    "payment_amount",
+    "payment_unit",
+    "currency",
+    "payment_method",
+    "payment_deadline",
+    "additional_terms",
+    "benefits",
+    "source_quotes",
+    "uncertain_fields",
 ]
 
 
@@ -80,7 +101,9 @@ def create_agreement(
         # Roll back so a failed version insert never leaves an orphan agreement.
         agreements_repo.delete_agreement(UUID(agreement["id"]), uid)
         logger.exception("version_insert_failed agreement_id=%s — rolled back", agreement["id"])
-        raise HTTPException(status_code=500, detail="Could not create the agreement version.") from None
+        raise HTTPException(
+            status_code=500, detail="Could not create the agreement version."
+        ) from None
 
     updated = agreements_repo.update_agreement(
         UUID(agreement["id"]), uid, updates={"current_version_id": version["id"]}
@@ -136,7 +159,9 @@ def update_draft(
 
 
 @router.get("/{agreement_id}/versions", response_model=list[AgreementVersionSummary])
-def list_versions(agreement_id: UUID, user_id: str = Depends(get_current_user)) -> list[AgreementVersionSummary]:
+def list_versions(
+    agreement_id: UUID, user_id: str = Depends(get_current_user)
+) -> list[AgreementVersionSummary]:
     # 404 when the agreement is missing or not the user's, even though the
     # version list would just be empty.
     agreement = agreements_repo.get_agreement_for_user(agreement_id, UUID(user_id))

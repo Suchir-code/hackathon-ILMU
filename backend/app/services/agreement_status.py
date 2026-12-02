@@ -3,16 +3,18 @@
 One source of truth for what moves an agreement is allowed to make:
 
     draft ─────────────► awaiting_confirmation ─────────────► confirmation_recorded
-                              ▲        │
+                              ▲        │        │                   │
+                              │        │        └──► acknowledgement_submitted
                               │        └──────────────────► revision_pending
-                              │                  │
-                              └──────────────────┘
+                              │                                   │
+                              └───────────────────────────────────┘
                                   (back after rework)
 
     any non-cancelled ─────────────────────────────────────► cancelled
 
 Terminal: cancelled. Everything else that isn't drawn above is rejected.
 """
+
 from app.schemas.job import AgreementStatus
 
 # Allowed transitions: current status -> set of reachable statuses.
@@ -24,10 +26,12 @@ TRANSITIONS: dict[AgreementStatus, set[AgreementStatus]] = {
     AgreementStatus.awaiting_confirmation: {
         AgreementStatus.confirmation_recorded,
         AgreementStatus.revision_pending,
+        AgreementStatus.acknowledgement_submitted,  # worker records their own acknowledgement
         AgreementStatus.cancelled,
     },
     AgreementStatus.revision_pending: {
         AgreementStatus.awaiting_confirmation,
+        AgreementStatus.confirmation_recorded,  # reject flow: back to confirmed state
         AgreementStatus.cancelled,
     },
     AgreementStatus.confirmation_recorded: {

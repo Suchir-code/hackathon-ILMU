@@ -2,6 +2,7 @@
 
 All reads filter by user_id via the agreements table — the backend uses the
 service_role key, so RLS does not protect us."""
+
 from typing import Optional
 from uuid import UUID
 
@@ -12,7 +13,9 @@ VERSIONS = "agreement_versions"
 CHANGES = "agreement_changes"
 
 
-def create_agreement(user_id: UUID, submission_id: Optional[UUID] = None, status: str = "draft") -> dict:
+def create_agreement(
+    user_id: UUID, submission_id: Optional[UUID] = None, status: str = "draft"
+) -> dict:
     payload: dict = {"user_id": str(user_id), "status": status}
     if submission_id is not None:
         payload["submission_id"] = str(submission_id)
@@ -98,6 +101,56 @@ def list_agreements_with_titles(user_id: UUID, limit: int = 100) -> list[dict]:
     return summaries
 
 
+def lock_version(version_id: UUID) -> Optional[dict]:
+    """Set is_locked on a version row. Once locked, the DB trigger blocks
+    updates; this is what makes a confirmed version immutable history."""
+    response = (
+        get_supabase()
+        .table(VERSIONS)
+        .update({"is_locked": True})
+        .eq("id", str(version_id))
+        .execute()
+    )
+    rows = response.data or []
+    return rows[0] if rows else None
+
+
+def get_agreement_by_version_id(version_id: UUID) -> Optional[dict]:
+    """Resolve the agreement a version belongs to, via the version's
+    agreement_id FK. Used by the public confirm action, where there is no
+    authenticated user to filter by — the token hash is the capability."""
+    version = (
+        get_supabase()
+        .table(VERSIONS)
+        .select("agreement_id")
+        .eq("id", str(version_id))
+        .limit(1)
+        .execute()
+    )
+    rows = version.data or []
+    if not rows:
+        return None
+    agreement_id = rows[0]["agreement_id"]
+    agreement = (
+        get_supabase().table(AGREEMENTS).select("*").eq("id", str(agreement_id)).limit(1).execute()
+    )
+    arows = agreement.data or []
+    return arows[0] if arows else None
+
+
+def update_agreement_fields(agreement_id: UUID, updates: dict) -> Optional[dict]:
+    """Update agreement columns by id alone (no user filter).
+
+    Only for the public confirm action path, where the token hash is the
+    capability and the agreement id was resolved server-side from it.
+    """
+    response = (
+        get_supabase().table(AGREEMENTS).update(updates).eq("id", str(agreement_id)).execute()
+    )
+    rows = response.data or []
+    return rows[0] if rows else None
+
+
 def update_version_fields(version_id: UUID, agreement_id: UUID, fields: dict) -> Optional[dict]:
     """Update a version's JobFields columns, scoped to its agreement.
 
@@ -159,8 +212,15 @@ def update_agreement(agreement_id: UUID, user_id: UUID, updates: dict) -> Option
     return rows[0] if rows else None
 
 
-def create_version(agreement_id: UUID, version_number: int, fields: dict, is_locked: bool = False) -> dict:
-    payload = {"agreement_id": str(agreement_id), "version_number": version_number, **fields, "is_locked": is_locked}
+def create_version(
+    agreement_id: UUID, version_number: int, fields: dict, is_locked: bool = False
+) -> dict:
+    payload = {
+        "agreement_id": str(agreement_id),
+        "version_number": version_number,
+        **fields,
+        "is_locked": is_locked,
+    }
     response = get_supabase().table(VERSIONS).insert(payload).execute()
     return response.data[0]
 
@@ -232,3 +292,63 @@ def list_changes_for_agreement(agreement_id: UUID, user_id: UUID) -> list[dict]:
     for row in rows:
         row.pop("agreements", None)
     return rows
+
+
+# --- Change detection / revisions ---------------------------------------------
+
+
+def get_change_for_user(change_id: UUID, agreement_id: UUID, user_id: UUID) -> Optional[dict]:
+    """Fetch one agreement_changes row, scoped to the user's agreement.
+
+    Two plain lookups (change, then agreement) rather than an embedded join:
+    the filter stays explicit and there is no embed shape to get wrong.
+    """
+    response = (
+        get_supabase()
+        .table(CHANGES)
+        .select("*")
+        .eq("id", str(change_id))
+        .eq("agreement_id", str(agreement_id))
+        .limit(1)
+        .execute()
+    )
+    rows = response.data or []
+    if not rows:
+        return None
+    # Ownership: the agreement (already scoped by agreement_id) must be the
+    # caller's.
+    agreement = get_agreement_for_user(agreement_id, user_id)
+    if agreement is None:
+        return None
+    return rows[0]
+
+
+def update_change(change_id: UUID, updates: dict) -> Optional[dict]:
+    """Update an agreement_changes row by id. The caller verified ownership
+    and agreement scope through get_change_for_user."""
+    response = get_supabase().table(CHANGES).update(updates).eq("id", str(change_id)).execute()
+    rows = response.data or []
+    return rows[0] if rows else None
+
+
+def count_pending_changes(agreement_id: UUID) -> int:
+    """Pending changes remaining for an agreement (drives the reject flow's
+    decision to restore the confirmed status)."""
+    response = (
+        get_supabase()
+        .table(CHANGES)
+        .select("id", count="exact")
+        .eq("agreement_id", str(agreement_id))
+        .eq("review_status", "pending")
+        .execute()
+    )
+    return response.count or 0
+
+
+def get_version_by_id(version_id: UUID) -> Optional[dict]:
+    """Fetch a version row by id (service-side; ownership verified by caller)."""
+    response = (
+        get_supabase().table(VERSIONS).select("*").eq("id", str(version_id)).limit(1).execute()
+    )
+    rows = response.data or []
+    return rows[0] if rows else None

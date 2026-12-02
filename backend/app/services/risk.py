@@ -5,6 +5,7 @@ produces one RiskIndicator: what fired, why it matters, and the masked
 evidence snippet. Multiple hits produce multiple indicators; no hits means
 no_warning_signs_identified.
 """
+
 import re
 
 from app.schemas.job import AssessmentStatus, RiskAssessment, RiskIndicator
@@ -13,25 +14,37 @@ from app.schemas.job import AssessmentStatus, RiskAssessment, RiskIndicator
 RULES: list[tuple[str, str, list[re.Pattern]]] = [
     (
         "upfront_payment_request",
-        "The hiring party asks the worker to pay money (a deposit, registration fee, or similar) before starting work.",
+        "The hiring party asks the worker to pay money (a deposit, registration fee, "
+        "or similar) before starting work.",
         [
-            re.compile(r"\b(?:deposit|fee|yuran(?:\s+pendaftaran)?|bayaran\s+pendaftaran)\b", re.IGNORECASE),
-            re.compile(r"\b(?:pay|bayar|hantar|transfer)\s+(?:the\s+)?(?:deposit|fee|yuran)", re.IGNORECASE),
+            re.compile(
+                r"\b(?:deposit|fee|yuran(?:\s+pendaftaran)?|bayaran\s+pendaftaran)\b", re.IGNORECASE
+            ),  # noqa: E501
+            re.compile(
+                r"\b(?:pay|bayar|hantar|transfer)\s+(?:the\s+)?(?:deposit|fee|yuran)", re.IGNORECASE
+            ),  # noqa: E501
         ],
     ),
     (
         "otp_or_bank_login_request",
-        "The message asks for an OTP, TAC code, or online banking login — real employers never need these.",
+        "The message asks for an OTP, TAC code, or online banking login — real "
+        "employers never need these.",
         [
             re.compile(r"\b(?:otp|tac|m-tac|tac\s+code|verification\s+code)\b", re.IGNORECASE),
-            re.compile(r"\b(?:bank\s+login|log\s*in\s+(?:to\s+)?(?:your\s+)?bank|username\s+dan\s+password)\b", re.IGNORECASE),
+            re.compile(
+                r"\b(?:bank\s+login|log\s*in\s+(?:to\s+)?(?:your\s+)?bank|username\s+dan\s+password)\b",
+                re.IGNORECASE,
+            ),  # noqa: E501
         ],
     ),
     (
         "suspicious_link",
         "The message contains a shortened or redirect link that hides its destination.",
         [
-            re.compile(r"\b(?:bit\.ly|tinyurl\.com|t\.co|goo\.gl|is\.gd|cutt\.ly|rb\.gy|shorturl\.at)/\w+", re.IGNORECASE),
+            re.compile(
+                r"\b(?:bit\.ly|tinyurl\.com|t\.co|goo\.gl|is\.gd|cutt\.ly|rb\.gy|shorturl\.at)/\w+",
+                re.IGNORECASE,
+            ),  # noqa: E501
             re.compile(r"\b(?:wa\.me|linktr\.ee)/\w+", re.IGNORECASE),
         ],
     ),
@@ -39,7 +52,7 @@ RULES: list[tuple[str, str, list[re.Pattern]]] = [
         "unrealistic_pay",
         "The offered pay is implausibly high for the work described — a common bait in job scams.",
         [
-            re.compile(r"\brm\s?5[0-9]{3,}\b", re.IGNORECASE),          # RM5,000+/day style
+            re.compile(r"\brm\s?5[0-9]{3,}\b", re.IGNORECASE),  # RM5,000+/day style
             re.compile(r"\b(?:sehari|per\s?day|a\s?day)\b.*\brm\s?\d{4,}\b", re.IGNORECASE),
             re.compile(r"\brm\s?\d{4,}\b.*\b(?:sehari|per\s?day|a\s?day)\b", re.IGNORECASE),
         ],
@@ -49,8 +62,13 @@ RULES: list[tuple[str, str, list[re.Pattern]]] = [
         "The message asks for a photo of the worker's IC — a classic identity-theft step.",
         [
             re.compile(r"\b(?:ic\s+card|kad\s+pengenalan|mykad|mykad\s+photo)\b", re.IGNORECASE),
-            re.compile(r"\b(?:hantar|send|submit|snap|ambil)\b.*\b(?:ic|kad)\b.*\b(?:gambar|photo|salinan|copy)\b", re.IGNORECASE),
-            re.compile(r"\b(?:gambar|photo|salinan|copy)\b.*\b(?:ic|kad\s+pengenalan)\b", re.IGNORECASE),
+            re.compile(
+                r"\b(?:hantar|send|submit|snap|ambil)\b.*\b(?:ic|kad)\b.*\b(?:gambar|photo|salinan|copy)\b",
+                re.IGNORECASE,
+            ),  # noqa: E501
+            re.compile(
+                r"\b(?:gambar|photo|salinan|copy)\b.*\b(?:ic|kad\s+pengenalan)\b", re.IGNORECASE
+            ),  # noqa: E501
         ],
     ),
 ]

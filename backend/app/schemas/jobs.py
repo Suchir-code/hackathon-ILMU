@@ -1,5 +1,6 @@
 """Request/response shapes for job analysis (SRS 9.1)."""
-from typing import Optional
+
+from typing import Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -10,6 +11,13 @@ from app.schemas.job import JobFields, RiskAssessment
 class AnalyseJobRequest(BaseModel):
     text: str = Field(min_length=1, max_length=10_000)
     source_type: str = "text"
+
+
+class ClarificationRequest(BaseModel):
+    """POST /jobs/{id}/clarification — generate a message asking the hiring
+    party for the missing details."""
+
+    language: Literal["ms", "en"] = "ms"
 
 
 class AnalyseJobResponse(BaseModel):

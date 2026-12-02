@@ -1,4 +1,5 @@
 """Job analysis endpoints with the repository layer and auth mocked — no Supabase."""
+
 import uuid
 from datetime import date, time
 from decimal import Decimal
@@ -71,7 +72,9 @@ def test_analyse_happy_path(authed):
         mock_jobs.create_submission.return_value = _mock_repo_submission()
         mock_risk.create_assessment.return_value = {"id": str(uuid.uuid4())}
         r = client.post(
-            "/api/v1/jobs/analyse", json={"text": NORMAL_TEXT, "source_type": "text"}, headers=_auth_header()
+            "/api/v1/jobs/analyse",
+            json={"text": NORMAL_TEXT, "source_type": "text"},
+            headers=_auth_header(),
         )
 
     assert r.status_code == 200
@@ -89,9 +92,11 @@ def test_analyse_happy_path(authed):
 
 def test_analyse_masks_text_before_save_and_extraction(authed):
     text_with_ic = f"IC saya 990101-14-5678, bank 1234 5678 9012. {NORMAL_TEXT}"
-    with patch("app.api.jobs.extract_job_information") as mock_extract, patch(
-        "app.api.jobs.jobs_repo"
-    ) as mock_jobs, patch("app.api.jobs.risk_repo"):
+    with (
+        patch("app.api.jobs.extract_job_information") as mock_extract,
+        patch("app.api.jobs.jobs_repo") as mock_jobs,
+        patch("app.api.jobs.risk_repo"),
+    ):
         mock_extract.return_value = MOCK_FIELDS
         mock_jobs.create_submission.return_value = _mock_repo_submission()
         r = client.post("/api/v1/jobs/analyse", json={"text": text_with_ic}, headers=_auth_header())
@@ -146,15 +151,22 @@ def test_analyse_scam_text_flags_indicators(authed):
     assert "suspicious_link" in types
     assert r.json()["risk_assessment"]["assessment_status"] == "warning_signs_detected"
     # The scam assessment was persisted.
-    assert mock_risk.create_assessment.call_args.kwargs["assessment_status"] == "warning_signs_detected"
+    assert (
+        mock_risk.create_assessment.call_args.kwargs["assessment_status"]
+        == "warning_signs_detected"
+    )
 
 
 def test_analyse_ai_failure_saves_nothing(authed, client_no_raise):
-    with patch("app.api.jobs.extract_job_information") as mock_extract, patch(
-        "app.api.jobs.jobs_repo"
-    ) as mock_jobs, patch("app.api.jobs.risk_repo") as mock_risk:
+    with (
+        patch("app.api.jobs.extract_job_information") as mock_extract,
+        patch("app.api.jobs.jobs_repo") as mock_jobs,
+        patch("app.api.jobs.risk_repo") as mock_risk,
+    ):
         mock_extract.side_effect = NotImplementedError("AI down")
-        r = client_no_raise.post("/api/v1/jobs/analyse", json={"text": NORMAL_TEXT}, headers=_auth_header())
+        r = client_no_raise.post(
+            "/api/v1/jobs/analyse", json={"text": NORMAL_TEXT}, headers=_auth_header()
+        )
 
     assert r.status_code == 500
     assert r.json() == {"detail": "Internal server error."}
@@ -203,3 +215,41 @@ def test_get_job_no_auth_401():
     with patch("app.api.jobs.jobs_repo"):
         r = client.get(f"/api/v1/jobs/{uuid.uuid4()}")
     assert r.status_code == 401
+
+
+def test_analyse_passes_today_to_extractor(authed):
+    """The endpoint passes Asia/Kuala_Lumpur today into the extractor."""
+    from app.schemas.job import JobFields
+
+    with (
+        patch("app.api.jobs.extract_job_information") as mock_extract,
+        patch("app.api.jobs.jobs_repo") as mock_jobs,
+        patch("app.api.jobs.risk_repo"),
+    ):
+        mock_extract.return_value = JobFields(job_title="Crew")
+        mock_jobs.create_submission.return_value = _mock_repo_submission()
+        r = client.post("/api/v1/jobs/analyse", json={"text": "some job"}, headers=_auth_header())
+
+    assert r.status_code == 200
+    assert mock_extract.call_args.kwargs.get("today") is not None
+    assert len(mock_extract.call_args.kwargs["today"]) == 10  # YYYY-MM-DD
+
+
+def test_analyse_ai_503_saves_nothing(authed):
+    """ProviderError from the adapter -> 503, and no repository call."""
+    from fastapi import HTTPException
+
+    with (
+        patch("app.api.jobs.extract_job_information") as mock_extract,
+        patch("app.api.jobs.jobs_repo") as mock_jobs,
+        patch("app.api.jobs.risk_repo") as mock_risk,
+    ):
+        mock_extract.side_effect = HTTPException(
+            status_code=503, detail="AI service is unavailable. Please try again."
+        )
+        r = client.post("/api/v1/jobs/analyse", json={"text": NORMAL_TEXT}, headers=_auth_header())
+
+    assert r.status_code == 503
+    assert r.json() == {"detail": "AI service is unavailable. Please try again."}
+    mock_jobs.create_submission.assert_not_called()
+    mock_risk.create_assessment.assert_not_called()

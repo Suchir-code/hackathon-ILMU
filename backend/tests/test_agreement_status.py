@@ -1,4 +1,5 @@
 """Agreement status transition rules."""
+
 import pytest
 
 from app.schemas.job import AgreementStatus as S
@@ -11,7 +12,9 @@ from app.services.agreement_status import InvalidTransition, validate_transition
         (S.draft, S.awaiting_confirmation),
         (S.awaiting_confirmation, S.confirmation_recorded),
         (S.awaiting_confirmation, S.revision_pending),
+        (S.awaiting_confirmation, S.acknowledgement_submitted),
         (S.revision_pending, S.awaiting_confirmation),
+        (S.revision_pending, S.confirmation_recorded),
         (S.confirmation_recorded, S.acknowledgement_submitted),
         (S.confirmation_recorded, S.revision_pending),
         (S.acknowledgement_submitted, S.revision_pending),
@@ -33,9 +36,9 @@ def test_any_status_can_cancel(current):
         (S.draft, S.confirmation_recorded),
         (S.draft, S.revision_pending),
         (S.draft, S.acknowledgement_submitted),
-        (S.awaiting_confirmation, S.acknowledgement_submitted),
-        (S.revision_pending, S.confirmation_recorded),
         (S.revision_pending, S.acknowledgement_submitted),
+        (S.acknowledgement_submitted, S.confirmation_recorded),
+        (S.acknowledgement_submitted, S.awaiting_confirmation),
         # cancelled is terminal
         (S.cancelled, S.draft),
         (S.cancelled, S.awaiting_confirmation),

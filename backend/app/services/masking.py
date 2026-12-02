@@ -10,6 +10,7 @@ Order matters:
      as bank account numbers and masked.
   4. Sentinels are swapped back, so phone numbers and dates survive verbatim.
 """
+
 import re
 
 IC_SENTINEL = "[IC]"

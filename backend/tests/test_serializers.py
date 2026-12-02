@@ -1,4 +1,5 @@
 """Wire-format tests: money and time serialization on JobFields."""
+
 from datetime import date, time
 from decimal import Decimal
 
