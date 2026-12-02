@@ -36,12 +36,25 @@ export function Landing() {
       </Card>
     </div>
     <div className="grid three">
-      {['01 · Understand offers', '02 · Identify risks', '03 · Track changes'].map(x => <Card key={x}>
-        <h3>
-          {x}
-        </h3>
-        <p>Before work. During work. Until payment.</p>
-      </Card>)}
+    {[
+        {
+        title: '01 · Understand offers',
+        description: 'Know your job scope, working hours and payment terms before accepting.'
+        },
+        {
+        title: '02 · Identify risks',
+        description: 'Spot potential scams, unclear terms and missing information before committing.'
+        },
+        {
+        title: '03 · Track changes',
+        description: 'Monitor changes to your agreed terms and keep a record of every revision.'
+        },
+    ].map(feature => (
+        <Card key={feature.title}>
+        <h3>{feature.title}</h3>
+        <p>{feature.description}</p>
+        </Card>
+    ))}
     </div>
   </>
 }
