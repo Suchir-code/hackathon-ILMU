@@ -1,19 +1,56 @@
 import type { Risk } from '../model';
 import { Card } from './Card';
-export function ScamWarning({ risk }: { risk: Risk }) { return <Card>
-          <h3>Scam assessment</h3>
-          <span className="pill">
-            {risk.assessment_status.replaceAll('_', ' ')}
-          </span>
-          <p>
-            {risk.explanation}
-          </p>
-          {risk.risk_indicators.map(x => <p key={x.label}>
-            <strong>
-              {x.label}
-            </strong>
-            <br />
-            {x.explanation}
-          </p>)}
-          <p className="muted">No assessment guarantees legitimacy.</p>
-        </Card>; }
+import { useUI } from '../context/AppContext';
+
+export function ScamWarning({ risk }: { risk: Risk }) {
+  const { t, translate } = useUI();
+
+  const statusLabels: Record<Risk['assessment_status'], string> = {
+    warning_signs_detected: t(
+      'Tanda amaran dikesan',
+      'Warning signs detected'
+    ),
+
+    more_information_required: t(
+      'Maklumat lanjut diperlukan',
+      'More information required'
+    ),
+
+    no_warning_signs_identified: t(
+      'Tiada tanda amaran dikenal pasti',
+      'No warning signs identified'
+    ),
+  };
+
+  return (
+    <Card>
+      <h3>
+        {t(
+          'Penilaian risiko penipuan',
+          'Scam assessment'
+        )}
+      </h3>
+
+      <span className="pill">
+        {statusLabels[risk.assessment_status]}
+      </span>
+
+      <p>{translate(risk.explanation)}</p>
+
+      {risk.risk_indicators.map(x => (
+        <p key={x.label}>
+          <strong>{translate(x.label)}</strong>
+          <br />
+          {translate(x.explanation)}
+        </p>
+      ))}
+
+      <p className="muted">
+        {t(
+          'Penilaian ini tidak menjamin bahawa tawaran kerja tersebut adalah sah.',
+          'No assessment guarantees legitimacy.'
+        )}
+      </p>
+    </Card>
+  );
+}
