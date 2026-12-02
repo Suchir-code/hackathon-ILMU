@@ -2,7 +2,7 @@
 from datetime import date, time
 from decimal import Decimal
 
-from app.schemas.models import JobFields, PaymentMethod, PaymentUnit, compute_missing_fields
+from app.schemas.job import JobFields, PaymentMethod, PaymentUnit, compute_missing_fields
 
 
 def test_empty_fields_reports_all_missing():

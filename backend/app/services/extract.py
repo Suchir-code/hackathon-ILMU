@@ -7,7 +7,7 @@ from datetime import date, time
 from decimal import Decimal
 
 from app.core.config import get_settings
-from app.schemas.models import JobFields, PaymentMethod, PaymentUnit
+from app.schemas.job import JobFields, PaymentMethod, PaymentUnit
 
 
 def mock_extract(text: str) -> JobFields:

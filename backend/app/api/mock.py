@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter
 
-from app.schemas.models import (
+from app.schemas.job import (
     AgreementStatus,
     AssessmentStatus,
     JobCard,

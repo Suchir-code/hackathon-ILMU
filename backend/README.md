@@ -29,10 +29,13 @@ app/
   main.py                  FastAPI app, CORS, /api/v1 prefix, error handlers
   api/                     routers: health, rights, mock
   core/                    config (incl. required fields), db, errors, legal_rights.yaml
-  schemas/                 JobFields, JobCard, AgreementStatus, RiskAssessment
+  schemas/                 Pydantic API schemas: job.py (JobFields, JobCard, ...)
+  models/                  DB row models (Supabase tables)
   services/                extract.py (extract_job_information), legal_routing.py
   repositories/            Supabase-backed data access (from 2 Dec)
 migrations/                schema.sql goes here (2 Dec)
+scripts/export_schemas.py  regenerates ../contracts/schemas/ JSON Schema files
+../contracts/              JSON Schema + example payloads shared with other modules
 ../docs/api-contract.md    shared contract with AI + frontend
 tests/
 ```

@@ -1,4 +1,4 @@
-from app.schemas.models import (
+from app.schemas.job import (
     AgreementStatus,
     AssessmentStatus,
     JobCard,

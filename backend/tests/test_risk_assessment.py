@@ -2,7 +2,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.schemas.models import (
+from app.schemas.job import (
     AssessmentStatus,
     RiskAssessment,
     RiskIndicator,
