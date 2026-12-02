@@ -27,8 +27,11 @@ def clean_rate_limit():
 def test_404_on_confirm_token_never_logs_secret(caplog):
     # A token that doesn't exist -> 404, and the http_error handler logs the
     # (redacted) path. Repo mocked so no real Supabase call happens.
-    with caplog.at_level("WARNING"), patch(
-        "app.api.confirmations.confirmations_repo.get_active_by_token_hash", return_value=None
+    with (
+        caplog.at_level("WARNING"),
+        patch(
+            "app.api.confirmations.confirmations_repo.get_active_by_token_hash", return_value=None
+        ),
     ):
         r = client.get(f"/api/v1/confirm/{SECRET_TOKEN}")
     assert r.status_code == 404
@@ -52,9 +55,13 @@ def test_unhandled_error_on_confirm_token_never_logs_secret(caplog):
     def _boom():
         raise RuntimeError("unexpected")
 
-    with caplog.at_level("ERROR"), patch(
-        "app.api.confirmations.confirmations_repo.get_active_by_token_hash", side_effect=_boom
-    ), pytest.MonkeyPatch.context() as _mp:
+    with (
+        caplog.at_level("ERROR"),
+        patch(
+            "app.api.confirmations.confirmations_repo.get_active_by_token_hash", side_effect=_boom
+        ),
+        pytest.MonkeyPatch.context() as _mp,
+    ):
         from fastapi.testclient import TestClient as _TC
 
         no_raise = _TC(app, raise_server_exceptions=False)
@@ -76,8 +83,11 @@ def test_redact_path_variants():
 def test_auth_failure_on_confirm_token_not_applicable_but_paths_redacted(caplog):
     # /confirm is public, but the redaction helper is shared: any path with
     # /confirm/ is masked wherever it's logged. Repo mocked to stay offline.
-    with caplog.at_level("WARNING"), patch(
-        "app.api.confirmations.confirmations_repo.get_active_by_token_hash", return_value=None
+    with (
+        caplog.at_level("WARNING"),
+        patch(
+            "app.api.confirmations.confirmations_repo.get_active_by_token_hash", return_value=None
+        ),
     ):
         client.get(f"/api/v1/confirm/{SECRET_TOKEN}")
     for record in caplog.records:
@@ -136,7 +146,9 @@ def test_spoofed_header_bypass_over_http():
 
     c = TestClient(app)
     statuses = []
-    with patch("app.api.confirmations.confirmations_repo.get_active_by_token_hash", return_value=None):
+    with patch(
+        "app.api.confirmations.confirmations_repo.get_active_by_token_hash", return_value=None
+    ):
         for i in range(25):
             r = c.get(
                 "/api/v1/confirm/some-token",
