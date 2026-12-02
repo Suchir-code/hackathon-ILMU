@@ -26,8 +26,10 @@ def clean_rate_limit():
 
 def test_404_on_confirm_token_never_logs_secret(caplog):
     # A token that doesn't exist -> 404, and the http_error handler logs the
-    # (redacted) path.
-    with caplog.at_level("WARNING"):
+    # (redacted) path. Repo mocked so no real Supabase call happens.
+    with caplog.at_level("WARNING"), patch(
+        "app.api.confirmations.confirmations_repo.get_active_by_token_hash", return_value=None
+    ):
         r = client.get(f"/api/v1/confirm/{SECRET_TOKEN}")
     assert r.status_code == 404
     assert SECRET_TOKEN not in caplog.text
@@ -73,8 +75,10 @@ def test_redact_path_variants():
 
 def test_auth_failure_on_confirm_token_not_applicable_but_paths_redacted(caplog):
     # /confirm is public, but the redaction helper is shared: any path with
-    # /confirm/ is masked wherever it's logged.
-    with caplog.at_level("WARNING"):
+    # /confirm/ is masked wherever it's logged. Repo mocked to stay offline.
+    with caplog.at_level("WARNING"), patch(
+        "app.api.confirmations.confirmations_repo.get_active_by_token_hash", return_value=None
+    ):
         client.get(f"/api/v1/confirm/{SECRET_TOKEN}")
     for record in caplog.records:
         assert SECRET_TOKEN not in record.getMessage()
@@ -126,17 +130,19 @@ def test_empty_xff_falls_back_to_socket_peer():
 
 def test_spoofed_header_bypass_over_http():
     """End-to-end: hammering the endpoint with a rotating spoofed leading IP
-    still trips the 429 (the proxy-appended entry is constant)."""
+    still trips the 429 (the proxy-appended entry is constant). Repo mocked
+    so no real Supabase call happens."""
     from fastapi.testclient import TestClient
 
     c = TestClient(app)
     statuses = []
-    for i in range(25):
-        r = c.get(
-            "/api/v1/confirm/some-token",
-            headers={"x-forwarded-for": f"198.51.100.{i}, 203.0.113.7"},
-        )
-        statuses.append(r.status_code)
+    with patch("app.api.confirmations.confirmations_repo.get_active_by_token_hash", return_value=None):
+        for i in range(25):
+            r = c.get(
+                "/api/v1/confirm/some-token",
+                headers={"x-forwarded-for": f"198.51.100.{i}, 203.0.113.7"},
+            )
+            statuses.append(r.status_code)
     assert 429 in statuses
     # The 429s started appearing before request 20+ (limit is 20/min).
     assert statuses.index(429) < 22
