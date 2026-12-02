@@ -197,6 +197,48 @@ def main() -> int:
         ok = [v["version_number"] for v in r.json()] == [1]
         _step("  -> one version, newest first", 200, ok)
 
+    # 8. create a confirmation link (raw token appears once, in the URL)
+    r = httpx.post(f"{BASE_URL}/api/v1/agreements/{agreement_id}/confirmation", headers=auth, timeout=30)
+    if not _expect("POST /agreements/{id}/confirmation", r, 200):
+        return _finish()
+    confirm_url = r.json()["confirm_url"]
+    token = confirm_url.rsplit("/", 1)[-1]
+
+    # 9. public confirm view (no auth)
+    r = httpx.get(f"{BASE_URL}/api/v1/confirm/{token}", timeout=15)
+    _expect("GET /confirm/{token} (public)", r, 200)
+    if r.status_code == 200:
+        ok = "job_title" in r.json() and "agreement_id" not in r.json()
+        _step("  -> limited fields only", 200, ok)
+
+    # 10. public acknowledge
+    r = httpx.post(f"{BASE_URL}/api/v1/confirm/{token}", json={"action": "acknowledge"}, timeout=30)
+    _expect("POST /confirm/{token} acknowledge", r, 200)
+
+    # 11. the token is now used
+    r = httpx.get(f"{BASE_URL}/api/v1/confirm/{token}", timeout=15)
+    _expect("GET /confirm/{token} after use (404)", r, 404)
+
+    # 12. the agreement moved to confirmation_recorded
+    r = httpx.get(f"{BASE_URL}/api/v1/agreements/{agreement_id}", headers=auth, timeout=15)
+    _expect("GET /api/v1/agreements/{id}", r, 200)
+    if r.status_code == 200:
+        ok = r.json()["status"] == "confirmation_recorded"
+        _step("  -> status confirmation_recorded", 200, ok)
+
+    # 13. the version is locked -> PATCH draft must now 409
+    r = httpx.patch(
+        f"{BASE_URL}/api/v1/agreements/{agreement_id}/draft",
+        headers=auth,
+        json={"fields": fields},
+        timeout=30,
+    )
+    _expect("PATCH draft after confirm (409)", r, 409)
+
+    return _finish()
+
+
+def _finish() -> int:
     failed = [name for name, _, ok in _results if not ok]
     print(f"\n{len(_results) - len(failed)}/{len(_results)} steps passed")
     if failed:

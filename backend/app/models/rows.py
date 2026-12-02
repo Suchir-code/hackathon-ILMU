@@ -5,6 +5,7 @@ Decimal, timestamptz as datetime) and are what repositories read/write.
 Request/response shapes for the API stay in app/schemas/.
 Change both files together.
 """
+
 from datetime import date, datetime, time
 from decimal import Decimal
 from enum import Enum

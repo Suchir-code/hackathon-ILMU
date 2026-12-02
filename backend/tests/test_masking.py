@@ -1,8 +1,9 @@
 """Sensitive-data masking: ICs masked, bank numbers masked, phones untouched."""
+
 from app.services.masking import mask_sensitive
 
-
 # --- IC numbers -------------------------------------------------------------
+
 
 def test_ic_with_dashes():
     assert mask_sensitive("My IC is 990101-14-5678 thanks") == "My IC is [IC] thanks"
@@ -23,6 +24,7 @@ def test_multiple_ics():
 
 
 # --- Bank account numbers ---------------------------------------------------
+
 
 def test_bank_contiguous_digits():
     # 14 digits: too long for an IC, too long to be a phone.
@@ -52,6 +54,7 @@ def test_seven_digits_left_alone():
 
 # --- Phone numbers must NOT be masked ---------------------------------------
 
+
 def test_phone_with_dash():
     assert mask_sensitive("Call me 012-3456789 ok") == "Call me 012-3456789 ok"
 
@@ -71,6 +74,7 @@ def test_phone_inside_text_with_ic():
 
 # --- Money must NOT be masked -----------------------------------------------
 
+
 def test_rm_amount():
     assert mask_sensitive("RM120 sehari") == "RM120 sehari"
 
@@ -80,6 +84,7 @@ def test_rm_amount_with_decimals():
 
 
 # --- Dates and everyday numbers stay intact ---------------------------------
+
 
 def test_iso_date_not_masked():
     assert mask_sensitive("Wedding on 2026-12-13 at 8am") == "Wedding on 2026-12-13 at 8am"
@@ -91,6 +96,7 @@ def test_work_hours_not_masked():
 
 # --- Mixed / realistic BM + English text ------------------------------------
 
+
 def test_mixed_everything():
     text = "IC 990101-14-5678, bank 1122 3344 5566, phone 012-3456789, RM120"
     assert mask_sensitive(text) == "IC [IC], bank [BANK], phone 012-3456789, RM120"
@@ -98,10 +104,7 @@ def test_mixed_everything():
 
 def test_mixed_bm_english():
     text = "Sila bank ke 12345678901234 dan hantar IC 990101-14-5678 ya. Pay RM150/day."
-    assert (
-        mask_sensitive(text)
-        == "Sila bank ke [BANK] dan hantar IC [IC] ya. Pay RM150/day."
-    )
+    assert mask_sensitive(text) == "Sila bank ke [BANK] dan hantar IC [IC] ya. Pay RM150/day."
 
 
 def test_empty_and_none_safe():

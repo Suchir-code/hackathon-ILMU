@@ -5,6 +5,7 @@ Rules under test:
   citizen/PR + per_job          -> gig_workers_act
   anything else (incl. unknown) -> general
 """
+
 from pathlib import Path
 
 import pytest

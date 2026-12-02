@@ -26,6 +26,15 @@ Unit tests are fully offline (Supabase is mocked). For an end-to-end check
 against a real server and Supabase, set `TEST_EMAIL` / `TEST_PASSWORD` in
 `.env`, start the server, then run `python scripts/smoke_test.py`.
 
+## Lint
+
+```bash
+ruff check .
+```
+
+Configuration lives in `ruff.toml` (line length 100). `ruff format .` is the
+canonical formatter.
+
 ## Structure
 
 ```

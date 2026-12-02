@@ -306,6 +306,61 @@ Validated by `backend/app/services/agreement_status.py`:
 
 ---
 
+## Part F — Confirmation (SRS 9.2, 9.3)
+
+**Important framing:** a confirmation records that a link was acknowledged, or that the worker recorded an acknowledgement themselves. It is **not** a verified identity check and does **not** make the agreement legally enforceable.
+
+### POST /api/v1/agreements/{id}/confirmation (**auth**)
+
+Only from `draft` or `revision_pending`. Generates a one-time link token (`secrets.token_urlsafe(32)`), stores **only its SHA-256 hash** plus a 7-day expiry, linked to the current version, and moves the agreement to `awaiting_confirmation`.
+
+Response:
+
+```json
+{
+  "confirm_url": "https://<frontend>/confirm/<raw-token>",
+  "expires_at": "2026-12-09T14:30:00Z",
+  "confirmation_method": "platform_link"
+}
+```
+
+The raw token appears exactly this once, in `confirm_url`. It is never stored or logged. `409` when the agreement is not in a confirmable state.
+
+### GET /api/v1/confirm/{token} (**public**, rate-limited 20/min/IP)
+
+The hiring party's preview of the agreement. Missing, expired, or already-used tokens all return `404 {"detail": "This link is invalid or has expired."}` — the three cases are indistinguishable so link state can't be probed.
+
+Returns **only** these fields: `job_title`, `job_description`, `hiring_party`, `work_date`, `start_time`, `end_time`, `work_location`, `responsibilities`, `payment_amount`, `payment_unit`, `payment_method`, `payment_deadline`, `version_number`. No worker name, no user id, no agreement id.
+
+### POST /api/v1/confirm/{token} (**public**, rate-limited)
+
+Body:
+
+```json
+{"action": "acknowledge"}
+{"action": "request_correction", "note": "payment should be RM150"}
+```
+
+- `note` is optional, max 1,000 chars.
+- **acknowledge**: locks the version (`is_locked`), sets `latest_confirmed_version_id`, moves status to `confirmation_recorded`, consumes the token.
+- **request_correction**: saves the note, moves status to `revision_pending`, consumes the token.
+- Both return `409` if the agreement is no longer `awaiting_confirmation` (e.g. the link was already used).
+- Responses: `{"result": "confirmed"}` or `{"result": "correction_requested"}`.
+
+### POST /api/v1/agreements/{id}/acknowledgements (**auth**)
+
+The **worker's own record** of the hiring party's acknowledgement (e.g. a WhatsApp reply or screenshot). Distinct from the platform link: the response is labelled `"confirmation_method": "user_submitted"`.
+
+Body: `{"text": "...", "evidence_reference": "..."}` — at least one required.
+
+Allowed from `awaiting_confirmation` or `confirmation_recorded`; moves status to `acknowledgement_submitted`.
+
+### Rate limiting
+
+The two public `/confirm/{token}` endpoints allow 20 requests per minute per IP; excess returns `429 {"detail": "Too many requests. Try again in a minute."}`.
+
+---
+
 ## Available now
 
 - `GET /api/v1/health` → `{"status": "ok"}`
@@ -318,6 +373,10 @@ Validated by `backend/app/services/agreement_status.py`:
 - `GET /api/v1/agreements/{id}` → full Job Card (Part E, **auth required**)
 - `PATCH /api/v1/agreements/{id}/draft` → edit a draft (Part E, **auth required**)
 - `GET /api/v1/agreements/{id}/versions` → version history (Part E, **auth required**)
+- `POST /api/v1/agreements/{id}/confirmation` → generate a confirmation link (Part F, **auth required**)
+- `GET /api/v1/confirm/{token}` → public confirm view (Part F, **public**)
+- `POST /api/v1/confirm/{token}` → public acknowledge / request correction (Part F, **public**)
+- `POST /api/v1/agreements/{id}/acknowledgements` → record the worker's own acknowledgement (Part F, **auth required**)
 - `GET /api/v1/mock/job-card` → a sample Job Card so you can build the UI today
 
-Endpoints coming next (3 Dec): `POST /api/v1/inputs` (image/audio/WhatsApp sources), `POST /api/v1/agreements/{id}/confirmations` (send the confirm link), `GET/POST /api/v1/confirm/{token}` (public confirm page), status-transition endpoints.
+Endpoints coming next (3 Dec): `POST /api/v1/inputs` (image/audio/WhatsApp sources), revision-review endpoints for `agreement_changes`.

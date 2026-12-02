@@ -3,6 +3,7 @@
 Every error response uses the same {"detail": ...} shape, including validation
 errors that FastAPI would otherwise return as {"detail": [...]}.
 """
+
 import json
 import logging
 import sys
@@ -32,7 +33,9 @@ def _detail_response(status_code: int, detail: Any) -> JSONResponse:
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
-        logger.warning("app_error path=%s status=%s detail=%s", request.url.path, exc.status_code, exc.detail)
+        logger.warning(
+            "app_error path=%s status=%s detail=%s", request.url.path, exc.status_code, exc.detail
+        )
         return _detail_response(exc.status_code, exc.detail)
 
     @app.exception_handler(StarletteHTTPException)
@@ -41,7 +44,9 @@ def install_error_handlers(app: FastAPI) -> None:
         return _detail_response(exc.status_code, exc.detail)
 
     @app.exception_handler(RequestValidationError)
-    async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    async def validation_error_handler(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
         # Collapse Pydantic's list-of-objects into one readable message so the
         # body stays {"detail": string} like every other error.
         parts = []

@@ -1,4 +1,5 @@
 """Job analysis endpoints (SRS 9.1, FR-006, FR-011 to FR-019)."""
+
 import logging
 from uuid import UUID
 
@@ -19,7 +20,9 @@ router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 
 @router.post("/analyse", response_model=AnalyseJobResponse)
-def analyse_job(body: AnalyseJobRequest, user_id: str = Depends(get_current_user)) -> AnalyseJobResponse:
+def analyse_job(
+    body: AnalyseJobRequest, user_id: str = Depends(get_current_user)
+) -> AnalyseJobResponse:
     text = body.text.strip()
     if not text:
         raise HTTPException(status_code=422, detail="Text must not be empty.")
@@ -48,7 +51,10 @@ def analyse_job(body: AnalyseJobRequest, user_id: str = Depends(get_current_user
 
     logger.info(
         "job_analysed job_id=%s user_id=%s status=%s indicators=%d",
-        submission["id"], user_id, risk.assessment_status.value, len(risk.indicators),
+        submission["id"],
+        user_id,
+        risk.assessment_status.value,
+        len(risk.indicators),
     )
     return AnalyseJobResponse(
         job_id=UUID(submission["id"]),

@@ -1,4 +1,5 @@
 """Supabase Auth dependency for protected endpoints."""
+
 import logging
 from typing import Optional
 
@@ -20,7 +21,7 @@ def get_current_user(request: Request) -> str:
     auth_header: Optional[str] = request.headers.get("Authorization")
     if not auth_header or not auth_header.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Not authenticated.")
-    token = auth_header[len("Bearer "):].strip()
+    token = auth_header[len("Bearer ") :].strip()
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated.")
     try:

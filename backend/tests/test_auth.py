@@ -1,9 +1,9 @@
 """Auth dependency tests with the Supabase call mocked — no network, no real tokens."""
+
 import uuid
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 

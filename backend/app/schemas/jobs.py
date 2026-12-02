@@ -1,4 +1,5 @@
 """Request/response shapes for job analysis (SRS 9.1)."""
+
 from typing import Optional
 from uuid import UUID
 

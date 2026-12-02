@@ -1,4 +1,5 @@
 """Shared data shapes. These match docs/api-contract.md. Change both together."""
+
 from datetime import date, datetime, time
 from decimal import Decimal
 from enum import Enum
@@ -47,11 +48,11 @@ class PaymentMethod(str, Enum):
 
 
 class AgreementStatus(str, Enum):
-    draft = "draft"                          # extracted, worker still reviewing
-    awaiting_confirmation = "awaiting_confirmation"      # link sent to the hiring party
-    confirmation_recorded = "confirmation_recorded"    # hiring party confirmed, version locked
+    draft = "draft"  # extracted, worker still reviewing
+    awaiting_confirmation = "awaiting_confirmation"  # link sent to the hiring party
+    confirmation_recorded = "confirmation_recorded"  # hiring party confirmed, version locked
     acknowledgement_submitted = "acknowledgement_submitted"  # worker acknowledged the record
-    revision_pending = "revision_pending"    # a change was detected, waiting on revision
+    revision_pending = "revision_pending"  # a change was detected, waiting on revision
     cancelled = "cancelled"
 
 
@@ -83,25 +84,30 @@ class JobFields(BaseModel):
     Money fields are Decimal, never float, to avoid rounding surprises.
     On the wire: money as "120.00" (2 decimals), times as "HH:MM".
     """
+
     job_title: Optional[str] = None
     job_description: Optional[str] = None
-    hiring_party: Optional[str] = None          # person or company giving the job
+    hiring_party: Optional[str] = None  # person or company giving the job
     worker_name: Optional[str] = None
-    work_date: Optional[date] = None            # "YYYY-MM-DD"
-    start_time: TimeField = None                # "HH:MM"
-    end_time: TimeField = None                  # "HH:MM"
-    working_duration: Optional[str] = None      # free text, e.g. "8 hours"
+    work_date: Optional[date] = None  # "YYYY-MM-DD"
+    start_time: TimeField = None  # "HH:MM"
+    end_time: TimeField = None  # "HH:MM"
+    working_duration: Optional[str] = None  # free text, e.g. "8 hours"
     work_location: Optional[str] = None
-    responsibilities: Optional[str] = None      # what the worker must do / bring
-    payment_amount: MoneyField = None           # string with 2 decimals, e.g. "120.00"
+    responsibilities: Optional[str] = None  # what the worker must do / bring
+    payment_amount: MoneyField = None  # string with 2 decimals, e.g. "120.00"
     payment_unit: Optional[PaymentUnit] = None
     currency: str = "MYR"
     payment_method: Optional[PaymentMethod] = None
-    payment_deadline: Optional[date] = None     # "YYYY-MM-DD"
-    additional_terms: Optional[str] = None      # original wording, e.g. "bayar lepas event"
-    benefits: Optional[str] = None              # meals, transport, insurance, etc.
-    source_quotes: dict[str, str] = Field(default_factory=dict)  # field name -> short quote from the chat
-    uncertain_fields: list[str] = Field(default_factory=list)    # fields the extractor is unsure about
+    payment_deadline: Optional[date] = None  # "YYYY-MM-DD"
+    additional_terms: Optional[str] = None  # original wording, e.g. "bayar lepas event"
+    benefits: Optional[str] = None  # meals, transport, insurance, etc.
+    source_quotes: dict[str, str] = Field(
+        default_factory=dict
+    )  # field name -> short quote from the chat
+    uncertain_fields: list[str] = Field(
+        default_factory=list
+    )  # fields the extractor is unsure about
 
     @field_serializer("payment_amount")
     def _serialize_payment_amount(self, value: Optional[Decimal]) -> Optional[str]:
@@ -132,6 +138,7 @@ def compute_missing_fields(fields: JobFields, required: Optional[list[str]] = No
 
 class JobCard(BaseModel):
     """What the backend returns to the frontend for one agreement."""
+
     agreement_id: UUID
     version: int
     status: AgreementStatus

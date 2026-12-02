@@ -1,4 +1,5 @@
 """Legal rights routing endpoint. Rule-based, no AI."""
+
 from typing import Optional
 
 from fastapi import APIRouter, Query

@@ -1,11 +1,12 @@
 """Request/response shapes for agreement management (SRS 9.2)."""
+
 from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from app.schemas.job import JobCard, JobFields
+from app.schemas.job import JobFields
 
 
 class CreateAgreementRequest(BaseModel):

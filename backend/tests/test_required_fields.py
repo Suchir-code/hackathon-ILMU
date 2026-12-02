@@ -1,4 +1,5 @@
 """Required-field checks: the configurable list in core/config.py."""
+
 from datetime import date, time
 from decimal import Decimal
 
@@ -12,8 +13,14 @@ def test_empty_fields_reports_all_missing():
 
     assert missing == get_settings().required_fields
     # optional fields that must NOT be in the default required list
-    for optional in ("start_time", "end_time", "work_location", "worker_name",
-                     "responsibilities", "benefits"):
+    for optional in (
+        "start_time",
+        "end_time",
+        "work_location",
+        "worker_name",
+        "responsibilities",
+        "benefits",
+    ):
         assert optional not in missing
 
 
@@ -76,9 +83,27 @@ def test_full_job_fields_roundtrip():
         additional_terms="bayar lepas event",
         benefits="Lunch provided",
     )
-    assert compute_missing_fields(fields, required=[
-        "job_title", "job_description", "hiring_party", "worker_name", "work_date",
-        "start_time", "end_time", "work_location", "responsibilities",
-        "payment_amount", "payment_unit", "currency", "payment_method",
-        "payment_deadline", "additional_terms", "benefits",
-    ]) == []
+    assert (
+        compute_missing_fields(
+            fields,
+            required=[
+                "job_title",
+                "job_description",
+                "hiring_party",
+                "worker_name",
+                "work_date",
+                "start_time",
+                "end_time",
+                "work_location",
+                "responsibilities",
+                "payment_amount",
+                "payment_unit",
+                "currency",
+                "payment_method",
+                "payment_deadline",
+                "additional_terms",
+                "benefits",
+            ],
+        )
+        == []
+    )

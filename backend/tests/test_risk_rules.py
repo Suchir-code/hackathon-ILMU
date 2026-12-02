@@ -1,6 +1,7 @@
 """Risk rule engine: each rule fires on a scam example, normal jobs stay clean."""
-from app.services.risk import assess_risk
+
 from app.schemas.job import AssessmentStatus
+from app.services.risk import assess_risk
 
 
 def _types(text):
@@ -9,7 +10,9 @@ def _types(text):
 
 def test_upfront_payment_deposit():
     result = assess_risk("Kerja part time, hantar deposit RM50 dulu sebelum mula")
-    assert _types("Kerja part time, hantar deposit RM50 dulu sebelum mula") == ["upfront_payment_request"]
+    assert _types("Kerja part time, hantar deposit RM50 dulu sebelum mula") == [
+        "upfront_payment_request"
+    ]
     assert result.assessment_status is AssessmentStatus.warning_signs_detected
 
 
@@ -56,7 +59,12 @@ def test_ic_photo_request_kad_pengenalan():
 def test_multiple_rules_fire_together():
     text = "hantar deposit RM50, OTP anda, dan gambar IC. detail: bit.ly/xyz9"
     types = _types(text)
-    for expected in ("upfront_payment_request", "otp_or_bank_login_request", "ic_photo_request", "suspicious_link"):
+    for expected in (
+        "upfront_payment_request",
+        "otp_or_bank_login_request",
+        "ic_photo_request",
+        "suspicious_link",
+    ):
         assert expected in types
 
 
@@ -79,7 +87,9 @@ def test_normal_job_no_warning_signs():
 
 
 def test_normal_freelance_job_english():
-    text = "Need a photographer for event on 2026-12-13, RM150/day, lunch provided, pay after event."
+    text = (
+        "Need a photographer for event on 2026-12-13, RM150/day, lunch provided, pay after event."
+    )
     result = assess_risk(text)
     assert result.assessment_status is AssessmentStatus.no_warning_signs_identified
 

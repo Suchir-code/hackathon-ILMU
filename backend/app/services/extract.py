@@ -3,6 +3,7 @@
 USE_MOCK_AI=true  -> returns a fixed sample so backend and frontend can work before the AI is ready.
 USE_MOCK_AI=false -> calls the AI teammate's real extractor. Plug it in below.
 """
+
 from datetime import date, time
 from decimal import Decimal
 

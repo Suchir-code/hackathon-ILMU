@@ -1,4 +1,5 @@
 """Pydantic validation for the RiskAssessment / RiskIndicator models."""
+
 import pytest
 from pydantic import ValidationError
 
@@ -42,9 +43,9 @@ def test_indicator_with_evidence_optional():
     with_evidence = RiskIndicator(
         type="upfront_payment_request",
         explanation="The hiring party asks the worker to pay before starting.",
-        evidence="\"Deposit RM50 dulu\"",
+        evidence='"Deposit RM50 dulu"',
     )
-    assert with_evidence.evidence == "\"Deposit RM50 dulu\""
+    assert with_evidence.evidence == '"Deposit RM50 dulu"'
 
 
 def test_risk_assessment_with_indicators():
@@ -54,7 +55,7 @@ def test_risk_assessment_with_indicators():
             RiskIndicator(
                 type="upfront_payment_request",
                 explanation="Worker asked to pay a deposit before starting.",
-                evidence="\"Deposit RM50 dulu sebelum confirm\"",
+                evidence='"Deposit RM50 dulu sebelum confirm"',
             )
         ],
     )

@@ -2,6 +2,7 @@
 single object (or null), not a list — the repos must handle dict, list, and
 null. The endpoint tests mock the repos entirely, so these check the
 translation layer itself with the Supabase client mocked."""
+
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 

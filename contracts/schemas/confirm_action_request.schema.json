@@ -1,0 +1,30 @@
+{
+  "properties": {
+    "action": {
+      "enum": [
+        "acknowledge",
+        "request_correction"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "maxLength": 1000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Note"
+    }
+  },
+  "required": [
+    "action"
+  ],
+  "title": "ConfirmActionRequest",
+  "type": "object"
+}

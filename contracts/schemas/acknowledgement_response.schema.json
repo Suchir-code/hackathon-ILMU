@@ -1,0 +1,37 @@
+{
+  "properties": {
+    "confirmation_method": {
+      "default": "user_submitted",
+      "title": "Confirmation Method",
+      "type": "string"
+    },
+    "agreement_id": {
+      "format": "uuid",
+      "title": "Agreement Id",
+      "type": "string"
+    },
+    "status": {
+      "title": "Status",
+      "type": "string"
+    },
+    "created_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Created At"
+    }
+  },
+  "required": [
+    "agreement_id",
+    "status"
+  ],
+  "title": "AcknowledgementResponse",
+  "type": "object"
+}

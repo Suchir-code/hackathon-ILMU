@@ -1,4 +1,5 @@
 """Health and readiness probes."""
+
 import logging
 
 from fastapi import APIRouter

@@ -1,5 +1,6 @@
 """job_submissions repository. All reads filter by user_id — the backend uses
 the service_role key, so RLS does not protect us."""
+
 from typing import Optional
 from uuid import UUID
 

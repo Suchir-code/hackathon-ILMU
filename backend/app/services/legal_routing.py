@@ -4,6 +4,7 @@ Routes a worker profile to one of three buckets and returns the matching rights
 items from core/legal_rights.yaml. Only verified items are served. Every
 response carries the same disclaimer: general information, not legal advice.
 """
+
 from functools import lru_cache
 from pathlib import Path
 from typing import Optional
@@ -28,8 +29,8 @@ class LegalRights(BaseModel):
 
 
 class LegalRoutingResult(BaseModel):
-    routing: str                      # "gig_workers_act" | "employment_act" | "general"
-    rights: list[LegalRights]         # only verified items
+    routing: str  # "gig_workers_act" | "employment_act" | "general"
+    rights: list[LegalRights]  # only verified items
     disclaimer: str = DISCLAIMER
 
 
