@@ -20,6 +20,92 @@ def create_agreement(user_id: UUID, submission_id: Optional[UUID] = None, status
     return response.data[0]
 
 
+def delete_agreement(agreement_id: UUID, user_id: UUID) -> bool:
+    """Delete an agreement owned by user_id. Used to roll back a failed
+    agreement+version insert. Returns True when a row was removed."""
+    response = (
+        get_supabase()
+        .table(AGREEMENTS)
+        .delete()
+        .eq("id", str(agreement_id))
+        .eq("user_id", str(user_id))
+        .execute()
+    )
+    return bool(response.data)
+
+
+def get_agreement_with_version(agreement_id: UUID, user_id: UUID) -> Optional[dict]:
+    """Fetch an agreement plus its current version's fields in one query.
+
+    Returns {agreement columns..., "current_version": {...}} or None.
+    """
+    response = (
+        get_supabase()
+        .table(AGREEMENTS)
+        .select("*, agreement_versions!agreements_current_version_id_fkey(*)")
+        .eq("id", str(agreement_id))
+        .eq("user_id", str(user_id))
+        .limit(1)
+        .execute()
+    )
+    rows = response.data or []
+    if not rows:
+        return None
+    row = dict(rows[0])
+    versions = row.pop("agreement_versions", None) or []
+    row["current_version"] = versions[0] if versions else None
+    return row
+
+
+def list_agreements_with_titles(user_id: UUID, limit: int = 100) -> list[dict]:
+    """List agreements newest first, joining the current version for the
+    job title / hiring party shown in the list view."""
+    response = (
+        get_supabase()
+        .table(AGREEMENTS)
+        .select(
+            "id, status, updated_at, "
+            "agreement_versions!agreements_current_version_id_fkey(job_title, hiring_party)"
+        )
+        .eq("user_id", str(user_id))
+        .order("updated_at", desc=True)
+        .limit(limit)
+        .execute()
+    )
+    rows = response.data or []
+    summaries = []
+    for row in rows:
+        row = dict(row)
+        version = row.pop("agreement_versions", None) or {}
+        summaries.append(
+            {
+                "id": row["id"],
+                "status": row["status"],
+                "updated_at": row["updated_at"],
+                "job_title": version.get("job_title"),
+                "hiring_party": version.get("hiring_party"),
+            }
+        )
+    return summaries
+
+
+def update_version_fields(version_id: UUID, user_id: UUID, fields: dict) -> Optional[dict]:
+    """Update a version's JobFields columns, only when its agreement is owned
+    by user_id. Returns the updated row or None (not found / not owned).
+    Note: the DB trigger blocks this outright when the row is locked.
+    """
+    response = (
+        get_supabase()
+        .table(VERSIONS)
+        .update(fields)
+        .eq("id", str(version_id))
+        .filter("agreement_id", "in", f"(select id from {AGREEMENTS} where user_id = '{user_id}')")
+        .execute()
+    )
+    rows = response.data or []
+    return rows[0] if rows else None
+
+
 def get_agreement_for_user(agreement_id: UUID, user_id: UUID) -> Optional[dict]:
     response = (
         get_supabase()

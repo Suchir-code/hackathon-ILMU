@@ -13,6 +13,12 @@ from pathlib import Path
 # Make "app" importable when running from backend/.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from app.schemas.agreements import (  # noqa: E402
+    AgreementSummary,
+    AgreementVersionSummary,
+    CreateAgreementRequest,
+    UpdateDraftRequest,
+)
 from app.schemas.job import JobCard, JobFields, RiskAssessment  # noqa: E402
 from app.schemas.jobs import AnalyseJobRequest, AnalyseJobResponse  # noqa: E402
 
@@ -24,6 +30,10 @@ TARGETS = [
     (RiskAssessment, "risk_assessment.schema.json"),
     (AnalyseJobRequest, "job_analyse_request.schema.json"),
     (AnalyseJobResponse, "job_analyse_response.schema.json"),
+    (CreateAgreementRequest, "agreement_create_request.schema.json"),
+    (AgreementSummary, "agreement_summary.schema.json"),
+    (AgreementVersionSummary, "agreement_version_summary.schema.json"),
+    (UpdateDraftRequest, "agreement_update_draft_request.schema.json"),
 ]
 
 

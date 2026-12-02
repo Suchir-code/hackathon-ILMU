@@ -242,6 +242,70 @@ Returns the same shape as the analyse response. `404 {"detail": "Job not found."
 
 ---
 
+## Part E — Agreements (SRS 9.2)
+
+**Auth required** for every endpoint in this part. Every request verifies ownership: a missing agreement *or one belonging to another user* returns `404 {"detail": "Agreement not found."}` (E2E-012 — job/agreement ids cannot be probed).
+
+### POST /api/v1/agreements
+
+Body:
+
+```json
+{
+  "job_id": "7c2d3e4f-...",
+  "fields": { "...": "JobFields as Part A, after the worker reviewed them" }
+}
+```
+
+Creates the agreement (`status: draft`) and version 1 from the worker-reviewed fields, then sets `current_version_id`. `404 {"detail": "Job not found."}` when the job is missing or someone else's. If the version insert fails, the agreement row is rolled back — no orphans. Response: the Job Card (Part B).
+
+### GET /api/v1/agreements
+
+The user's agreements, newest first. Rows carry just enough for a list view:
+
+```json
+[
+  {
+    "id": "6b1f2c1e-...",
+    "job_title": "Event crew for a wedding",
+    "hiring_party": "Encik Faiz (Faiz Events)",
+    "status": "draft",
+    "updated_at": "2026-12-02T14:30:00Z"
+  }
+]
+```
+
+### GET /api/v1/agreements/{id}
+
+The full Job Card (Part B) for the current version.
+
+### PATCH /api/v1/agreements/{id}/draft
+
+Body: `{"fields": {...}}` — the full replacement of the draft's JobFields. Allowed only while the agreement is still `draft` **and** the current version is not locked. Otherwise `409 {"detail": "Agreement is no longer a draft."}`. Response: the updated Job Card.
+
+### GET /api/v1/agreements/{id}/versions
+
+All versions, newest first (proposed changes are stored separately, not as versions):
+
+```json
+[
+  { "id": "...", "version_number": 2, "is_locked": false, "created_at": "..." },
+  { "id": "...", "version_number": 1, "is_locked": true, "created_at": "..." }
+]
+```
+
+### Status transitions
+
+Validated by `backend/app/services/agreement_status.py`:
+
+- `draft` → `awaiting_confirmation` → `confirmation_recorded` / `revision_pending`
+- `revision_pending` → `awaiting_confirmation`
+- `confirmation_recorded` → `acknowledgement_submitted` / `revision_pending`
+- any non-cancelled status → `cancelled`
+- everything else (skipping steps, no-ops, reviving a cancelled agreement) → `409 {"detail": "..."}`
+
+---
+
 ## Available now
 
 - `GET /api/v1/health` → `{"status": "ok"}`
@@ -249,6 +313,11 @@ Returns the same shape as the analyse response. `404 {"detail": "Job not found."
 - `GET /api/v1/rights` → legal routing (Part C)
 - `POST /api/v1/jobs/analyse` → analyse a job post (Part D, **auth required**)
 - `GET /api/v1/jobs/{job_id}` → fetch a previous analysis (Part D, **auth required**)
+- `POST /api/v1/agreements` → create an agreement from a job (Part E, **auth required**)
+- `GET /api/v1/agreements` → list agreements (Part E, **auth required**)
+- `GET /api/v1/agreements/{id}` → full Job Card (Part E, **auth required**)
+- `PATCH /api/v1/agreements/{id}/draft` → edit a draft (Part E, **auth required**)
+- `GET /api/v1/agreements/{id}/versions` → version history (Part E, **auth required**)
 - `GET /api/v1/mock/job-card` → a sample Job Card so you can build the UI today
 
-Endpoints coming next (2–3 Dec): `POST /api/v1/inputs` (image/audio/WhatsApp sources), `GET /api/v1/agreements`, `GET /api/v1/agreements/{id}`, `PATCH /api/v1/agreements/{id}`, `POST /api/v1/agreements/{id}/confirmations`, `GET/POST /api/v1/confirm/{token}`.
+Endpoints coming next (3 Dec): `POST /api/v1/inputs` (image/audio/WhatsApp sources), `POST /api/v1/agreements/{id}/confirmations` (send the confirm link), `GET/POST /api/v1/confirm/{token}` (public confirm page), status-transition endpoints.
