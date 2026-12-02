@@ -9,7 +9,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /srv
 
 COPY backend/requirements.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir -r /tmp/requirements.txt
+# tzdata: slim images have no system timezone database, and the backend uses
+# zoneinfo (Asia/Kuala_Lumpur).
+RUN pip install --no-cache-dir -r /tmp/requirements.txt tzdata
 
 COPY backend/app /srv/app
 COPY integrations /srv/integrations
