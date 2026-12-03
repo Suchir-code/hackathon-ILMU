@@ -4,19 +4,19 @@ Written so each item can be pasted straight into the SRS. The SRS remains
 the source of truth for intent; these notes record where the running system
 differs, with the reason.
 
-## 1. Missing-field detection and scam indicators are backend-owned (SRS 10.3)
+## 1. Missing-field detection and scam indicators (SRS Section 10.3)
 
-**SRS 10.3 says:** the backend implements missing-field detection and the
-rule-based scam-indicator check.
+**SRS Section 10.3 assigns** `identify_missing_fields()` and
+`assess_scam_risk()` **to the AI module** — our implementation differs.
+As implemented:
 
-**As implemented:** exactly that. `compute_missing_fields` in
-`app/schemas/job.py` checks a **configurable list** in
-`app/core/config.py` (`required_fields`) — a product decision about what the
-app asks the worker to confirm, not a claim about any law's mandatory terms.
-`app/services/risk.py` implements the rule-based indicators. The ai_engine
-package owns extraction (and later AI-assisted analysis); the backend calls
-it only through `services/ai_adapter.py`. *(Pending team confirmation of the
-exact split for future AI-assisted analysis.)*
+- Missing-field detection uses a configurable required-field list in the
+  backend (`required_fields` in `app/core/config.py`).
+- Explicit scam indicators are deterministic rules in the backend
+  (`app/services/risk.py`).
+- The AI engine owns extraction and future AI-assisted analysis, and is
+  called only through the AI service adapter (`services/ai_adapter.py`).
+- This split is pending team confirmation.
 
 ## 2. Legal routing implemented, verified-content-only (FR-049)
 
