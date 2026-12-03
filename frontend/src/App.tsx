@@ -1,6 +1,5 @@
-
 import React, { useState, useEffect } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, Link } from 'react-router-dom';
 import { auth, demo } from './api';
 import type { Job } from './model';
 import { C } from './context/AppContext';
@@ -124,12 +123,91 @@ export default function App() {
         </Routes>
       </main>
 
-      <footer>
-        Dah Janji · {t(
-          'Sebelum kerja. Semasa kerja. Sehingga bayaran diterima.',
-          'Before work. During work. Until payment.'
-        )}
+      <footer className="site-footer">
+
+        <div className="footer-content">
+
+          <div className="footer-brand">
+
+            <Link to="/" className="footer-logo">
+              Dah Janji.
+            </Link>
+
+            <p>
+              {t(
+                'Sah dulu, baru kerja.',
+                'Confirm first, then work.'
+              )}
+            </p>
+
+            <small>
+              {t(
+                'Sebelum kerja. Semasa kerja. Sehingga bayaran diterima.',
+                'Before work. During work. Until payment.'
+              )}
+            </small>
+
+          </div>
+
+          <div className="footer-links">
+
+            <strong>
+              {t('Terokai', 'Explore')}
+            </strong>
+
+            <Link to="/">
+              {t('Laman utama', 'Home')}
+            </Link>
+
+            <Link to="/resources">
+              {t('Sumber pekerja', 'Worker resources')}
+            </Link>
+
+            <Link to={session ? '/dashboard' : '/login'}>
+              {session
+                ? t('Papan pemuka', 'Dashboard')
+                : t('Log masuk', 'Sign in')}
+            </Link>
+
+          </div>
+
+          <div className="footer-about">
+
+            <strong>
+              {t(
+                'Dibina untuk pekerja',
+                'Built for workers'
+              )}
+            </strong>
+
+            <p>
+              {t(
+                'Membantu pekerja memahami tawaran, mengenal pasti risiko dan menyimpan persetujuan kerja.',
+                'Helping workers understand offers, identify risks and keep records of work agreements.'
+              )}
+            </p>
+
+          </div>
+
+        </div>
+
+        <div className="footer-bottom">
+
+          <span>
+            © {new Date().getFullYear()} Dah Janji.
+          </span>
+
+          <span>
+            {t(
+              'Bantuan AI, bukan nasihat undang-undang.',
+              'AI assistance, not legal advice.'
+            )}
+          </span>
+
+        </div>
+
       </footer>
+
 
     </C.Provider>
   );
