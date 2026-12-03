@@ -200,7 +200,8 @@ def test_get_job_happy_path(authed):
 
 
 def test_get_job_missing_404(authed):
-    with patch("app.services.job_pipeline.jobs_repo") as mock_jobs:
+    # GET /jobs/{id} uses the endpoint's own repo import, not the pipeline's.
+    with patch("app.api.jobs.jobs_repo") as mock_jobs:
         mock_jobs.get_submission_for_user.return_value = None
         r = client.get(f"/api/v1/jobs/{uuid.uuid4()}", headers=_auth_header())
     assert r.status_code == 404
@@ -208,7 +209,7 @@ def test_get_job_missing_404(authed):
 
 
 def test_get_job_another_users_job_404(authed):
-    with patch("app.services.job_pipeline.jobs_repo") as mock_jobs:
+    with patch("app.api.jobs.jobs_repo") as mock_jobs:
         # Repository returns None when the row exists but belongs to someone else.
         mock_jobs.get_submission_for_user.return_value = None
         r = client.get(f"/api/v1/jobs/{uuid.uuid4()}", headers=_auth_header())
