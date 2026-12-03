@@ -5,6 +5,10 @@ Not part of pytest — run it manually once the stack is up:
     cd backend
     uvicorn app.main:app --reload            # in another terminal
     python scripts/smoke_test.py             # defaults to http://localhost:8000
+    python scripts/smoke_test.py --base-url https://dahjanji-backend.onrender.com
+
+The target can also be set with the BASE_URL or SMOKE_BASE_URL environment
+variable (the --base-url argument wins over both).
 
 Requires TEST_EMAIL / TEST_PASSWORD (and the Supabase creds) in backend/.env.
 The test user is created on the fly if it does not exist yet (Supabase
@@ -13,10 +17,10 @@ sign-up), or signs in if it does.
 Prints one line per step with the status code and pass/fail. Never prints
 tokens, passwords, or full response bodies.
 """
+import argparse
 import os
 import sys
 from pathlib import Path
-from urllib.parse import urlparse
 
 import httpx
 from dotenv import load_dotenv
@@ -27,7 +31,22 @@ from app.core.config import get_settings  # noqa: E402
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-BASE_URL = os.environ.get("SMOKE_BASE_URL", "http://localhost:8000")
+
+def _resolve_base_url(argv: list[str]) -> str:
+    """--base-url argument > BASE_URL env > SMOKE_BASE_URL env > localhost."""
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--base-url", default=None)
+    args, _ = parser.parse_known_args(argv)
+    if args.base_url:
+        return args.base_url.rstrip("/")
+    return (
+        os.environ.get("BASE_URL")
+        or os.environ.get("SMOKE_BASE_URL")
+        or "http://localhost:8000"
+    ).rstrip("/")
+
+
+BASE_URL = _resolve_base_url(sys.argv[1:])
 
 SAMPLE_TEXT = (
     "Hi Aina, Sabtu 13 Dis ada wedding kat Dewan Seri Kembangan. Crew 8am-6pm, "
