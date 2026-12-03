@@ -17,6 +17,7 @@ sign-up), or signs in if it does.
 Prints one line per step with the status code and pass/fail. Never prints
 tokens, passwords, or full response bodies.
 """
+
 import argparse
 import os
 import sys
@@ -40,9 +41,7 @@ def _resolve_base_url(argv: list[str]) -> str:
     if args.base_url:
         return args.base_url.rstrip("/")
     return (
-        os.environ.get("BASE_URL")
-        or os.environ.get("SMOKE_BASE_URL")
-        or "http://localhost:8000"
+        os.environ.get("BASE_URL") or os.environ.get("SMOKE_BASE_URL") or "http://localhost:8000"
     ).rstrip("/")
 
 
@@ -231,7 +230,9 @@ def main() -> int:
             _step(f"  -> {lang} template lists missing fields", 200, ok)
 
     # 8. create a confirmation link (raw token appears once, in the URL)
-    r = httpx.post(f"{BASE_URL}/api/v1/agreements/{agreement_id}/confirmation", headers=auth, timeout=30)
+    r = httpx.post(
+        f"{BASE_URL}/api/v1/agreements/{agreement_id}/confirmation", headers=auth, timeout=30
+    )
     if not _expect("POST /agreements/{id}/confirmation", r, 200):
         return _finish()
     confirm_url = r.json()["confirm_url"]
@@ -315,9 +316,14 @@ def main() -> int:
     r = httpx.patch(
         f"{BASE_URL}/api/v1/me",
         headers=auth,
-        json={"display_name": "Aina Smoke", "is_citizen_pr": True, "worker_type": "per_job",
-              "via_platform": True, "work_region": "peninsular_labuan",
-              "whatsapp_phone": "+60 12-345 6789"},
+        json={
+            "display_name": "Aina Smoke",
+            "is_citizen_pr": True,
+            "worker_type": "per_job",
+            "via_platform": True,
+            "work_region": "peninsular_labuan",
+            "whatsapp_phone": "+60 12-345 6789",
+        },
         timeout=15,
     )
     _expect("PATCH /api/v1/me", r, 200)
