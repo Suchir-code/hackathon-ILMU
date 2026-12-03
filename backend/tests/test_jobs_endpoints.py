@@ -68,7 +68,10 @@ def _mock_repo_submission(submission_id=None):
 
 
 def test_analyse_happy_path(authed):
-    with patch("app.api.jobs.jobs_repo") as mock_jobs, patch("app.api.jobs.risk_repo") as mock_risk:
+    with (
+        patch("app.services.job_pipeline.jobs_repo") as mock_jobs,
+        patch("app.services.job_pipeline.risk_repo") as mock_risk,
+    ):
         mock_jobs.create_submission.return_value = _mock_repo_submission()
         mock_risk.create_assessment.return_value = {"id": str(uuid.uuid4())}
         r = client.post(
@@ -93,9 +96,9 @@ def test_analyse_happy_path(authed):
 def test_analyse_masks_text_before_save_and_extraction(authed):
     text_with_ic = f"IC saya 990101-14-5678, bank 1234 5678 9012. {NORMAL_TEXT}"
     with (
-        patch("app.api.jobs.extract_job_information") as mock_extract,
-        patch("app.api.jobs.jobs_repo") as mock_jobs,
-        patch("app.api.jobs.risk_repo"),
+        patch("app.services.job_pipeline.extract_job_information") as mock_extract,
+        patch("app.services.job_pipeline.jobs_repo") as mock_jobs,
+        patch("app.services.job_pipeline.risk_repo"),
     ):
         mock_extract.return_value = MOCK_FIELDS
         mock_jobs.create_submission.return_value = _mock_repo_submission()
@@ -131,7 +134,7 @@ def test_analyse_too_long_text_422(authed):
 
 def test_analyse_no_auth_401():
     app.dependency_overrides.pop(get_current_user, None)
-    with patch("app.api.jobs.jobs_repo") as mock_jobs:
+    with patch("app.services.job_pipeline.jobs_repo") as mock_jobs:
         r = client.post("/api/v1/jobs/analyse", json={"text": NORMAL_TEXT})
     assert r.status_code == 401
     assert r.json() == {"detail": "Not authenticated."}
@@ -139,7 +142,10 @@ def test_analyse_no_auth_401():
 
 
 def test_analyse_scam_text_flags_indicators(authed):
-    with patch("app.api.jobs.jobs_repo") as mock_jobs, patch("app.api.jobs.risk_repo") as mock_risk:
+    with (
+        patch("app.services.job_pipeline.jobs_repo") as mock_jobs,
+        patch("app.services.job_pipeline.risk_repo") as mock_risk,
+    ):
         mock_jobs.create_submission.return_value = _mock_repo_submission()
         r = client.post("/api/v1/jobs/analyse", json={"text": SCAM_TEXT}, headers=_auth_header())
 
@@ -159,9 +165,9 @@ def test_analyse_scam_text_flags_indicators(authed):
 
 def test_analyse_ai_failure_saves_nothing(authed, client_no_raise):
     with (
-        patch("app.api.jobs.extract_job_information") as mock_extract,
-        patch("app.api.jobs.jobs_repo") as mock_jobs,
-        patch("app.api.jobs.risk_repo") as mock_risk,
+        patch("app.services.job_pipeline.extract_job_information") as mock_extract,
+        patch("app.services.job_pipeline.jobs_repo") as mock_jobs,
+        patch("app.services.job_pipeline.risk_repo") as mock_risk,
     ):
         mock_extract.side_effect = NotImplementedError("AI down")
         r = client_no_raise.post(
@@ -194,7 +200,7 @@ def test_get_job_happy_path(authed):
 
 
 def test_get_job_missing_404(authed):
-    with patch("app.api.jobs.jobs_repo") as mock_jobs:
+    with patch("app.services.job_pipeline.jobs_repo") as mock_jobs:
         mock_jobs.get_submission_for_user.return_value = None
         r = client.get(f"/api/v1/jobs/{uuid.uuid4()}", headers=_auth_header())
     assert r.status_code == 404
@@ -202,7 +208,7 @@ def test_get_job_missing_404(authed):
 
 
 def test_get_job_another_users_job_404(authed):
-    with patch("app.api.jobs.jobs_repo") as mock_jobs:
+    with patch("app.services.job_pipeline.jobs_repo") as mock_jobs:
         # Repository returns None when the row exists but belongs to someone else.
         mock_jobs.get_submission_for_user.return_value = None
         r = client.get(f"/api/v1/jobs/{uuid.uuid4()}", headers=_auth_header())
@@ -212,7 +218,7 @@ def test_get_job_another_users_job_404(authed):
 
 def test_get_job_no_auth_401():
     app.dependency_overrides.pop(get_current_user, None)
-    with patch("app.api.jobs.jobs_repo"):
+    with patch("app.services.job_pipeline.jobs_repo"):
         r = client.get(f"/api/v1/jobs/{uuid.uuid4()}")
     assert r.status_code == 401
 
@@ -222,9 +228,9 @@ def test_analyse_passes_today_to_extractor(authed):
     from app.schemas.job import JobFields
 
     with (
-        patch("app.api.jobs.extract_job_information") as mock_extract,
-        patch("app.api.jobs.jobs_repo") as mock_jobs,
-        patch("app.api.jobs.risk_repo"),
+        patch("app.services.job_pipeline.extract_job_information") as mock_extract,
+        patch("app.services.job_pipeline.jobs_repo") as mock_jobs,
+        patch("app.services.job_pipeline.risk_repo"),
     ):
         mock_extract.return_value = JobFields(job_title="Crew")
         mock_jobs.create_submission.return_value = _mock_repo_submission()
@@ -240,9 +246,9 @@ def test_analyse_ai_503_saves_nothing(authed):
     from fastapi import HTTPException
 
     with (
-        patch("app.api.jobs.extract_job_information") as mock_extract,
-        patch("app.api.jobs.jobs_repo") as mock_jobs,
-        patch("app.api.jobs.risk_repo") as mock_risk,
+        patch("app.services.job_pipeline.extract_job_information") as mock_extract,
+        patch("app.services.job_pipeline.jobs_repo") as mock_jobs,
+        patch("app.services.job_pipeline.risk_repo") as mock_risk,
     ):
         mock_extract.side_effect = HTTPException(
             status_code=503, detail="AI service is unavailable. Please try again."

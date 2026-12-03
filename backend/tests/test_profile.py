@@ -24,6 +24,7 @@ PROFILE_FIELDS = [
     "via_platform",
     "service_category",
     "work_region",
+    "whatsapp_phone",
 ]
 
 
@@ -59,6 +60,7 @@ def _profile_row(**overrides):
         "via_platform": False,
         "service_category": None,
         "work_region": "peninsular_labuan",
+        "whatsapp_phone": None,
         "created_at": "2026-12-01T10:00:00+00:00",
         "updated_at": "2026-12-03T10:00:00+00:00",
     }
@@ -82,6 +84,7 @@ def test_get_me(authed):
         "via_platform",
         "service_category",
         "work_region",
+        "whatsapp_phone",
     }
     assert body["display_name"] == "Aina"
     assert body["is_citizen_pr"] is True

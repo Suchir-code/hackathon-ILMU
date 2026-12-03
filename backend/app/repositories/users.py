@@ -15,11 +15,21 @@ PROFILE_FIELDS = [
     "via_platform",
     "service_category",
     "work_region",
+    "whatsapp_phone",
 ]
 
 
 def get_user_by_id(user_id: str) -> Optional[dict]:
     response = get_supabase().table(TABLE).select("*").eq("id", str(user_id)).limit(1).execute()
+    rows = response.data or []
+    return rows[0] if rows else None
+
+
+def get_user_by_whatsapp_phone(phone: str) -> Optional[dict]:
+    """Look up a user by their normalised WhatsApp number (webhook ingest)."""
+    response = (
+        get_supabase().table(TABLE).select("*").eq("whatsapp_phone", phone).limit(1).execute()
+    )
     rows = response.data or []
     return rows[0] if rows else None
 

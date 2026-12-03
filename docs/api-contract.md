@@ -212,13 +212,15 @@ The rights content lives in `backend/app/core/legal_rights.yaml`, where each rou
 
 ### GET / PATCH /api/v1/me (**auth**)
 
-The profile that drives routing. Fields: `display_name` (≤100), `preferred_language` (`ms`|`en`), `is_citizen_pr`, `worker_type` (`per_job`|`part_time_employee`), `via_platform`, `service_category` (Schedule categories above), `work_region`. Only these fields — PATCH ignores anything else, and no email or ids are ever returned.
+The profile that drives routing. Fields: `display_name` (≤100), `preferred_language` (`ms`|`en`), `is_citizen_pr`, `worker_type` (`per_job`|`part_time_employee`), `via_platform`, `service_category` (Schedule categories above), `work_region`, `whatsapp_phone`. Only these fields — PATCH ignores anything else, and no email or ids are ever returned.
+
+`whatsapp_phone` accepts `+60...`, `60...` or `01...` forms and is normalised to digits-only with the 60 country code (e.g. `+60 12-345 6789` → `60123456789`); it links WhatsApp messages to the account.
 
 ---
 
 ## Part D — Job analysis (SRS 9.1)
 
-**Auth required** for both endpoints (`Authorization: Bearer <supabase-access-token>`).
+**Auth required** for these endpoints (`Authorization: Bearer <supabase-access-token>`).
 
 ### POST /api/v1/jobs/analyse
 
@@ -248,6 +250,16 @@ Response (`200`):
 ```
 
 Risk rules (rule-based, no AI): upfront payment / deposit / "yuran pendaftaran" requests, OTP or bank login requests, suspicious links (shortened URLs), unrealistic pay claims, requests for IC photos. Each hit produces one indicator with a human explanation and the masked evidence snippet.
+
+### POST /api/v1/jobs/upload (FR-007, FR-010)
+
+Multipart file upload (`multipart/form-data`, field name `file`). Images: PNG, JPEG, WebP (max 5 MB). Audio: OGG, MP3, M4A, WAV (max 10 MB). Other types → `415`; too large → `413`.
+
+The file is converted to text by the OCR/STT adapters, then runs **exactly the same pipeline** as `/jobs/analyse` (mask → extract → missing fields → risk → save, with `source_type` `"image"` or `"audio"`). The **raw file is never stored** — only the masked, converted text.
+
+When the OCR/STT provider is not configured or fails: `503 {"detail": "Could not read the file. Please paste the text instead."}` and nothing is saved.
+
+Response: the analyse response plus `warnings` from the adapter (e.g. "Voice was transcribed automatically and may contain errors").
 
 ### GET /api/v1/jobs/{job_id}
 
@@ -493,6 +505,19 @@ The user's agreements with `outstanding_amount > 0`, **overdue first**, then by 
 
 ---
 
+## Part I — WhatsApp ingest (SRS 9.5, FR-043 to FR-046)
+
+`POST /api/v1/webhooks/whatsapp` (**public**; Meta-verifies the token and the integrations package checks the signature). The webhook is mounted automatically when `integrations/` is importable — the backend prepends the repo root to `sys.path` at startup, so it works regardless of the launch directory (a startup log line reports whether `integrations` and `ai_engine` were found).
+
+Flow per message (text, screenshot, or voice note — integrations converts images/audio to text first):
+
+- **Unknown number** (not linked to any account via `whatsapp_phone`): a BM/English reply asking the worker to register on the web app and add their WhatsApp number in their profile. Nothing is analysed.
+- **Known user**: the converted text runs the standard job pipeline (mask → extract → missing fields → risk → save). Text from WhatsApp is stored with `source_type "whatsapp"`; converted images/audio keep `"image"`/`"audio"`. The reply is a short BM/English summary — job title, pay, number of missing details, risk status — plus a link `FRONTEND_BASE_URL/jobs/{job_id}`.
+
+Privacy: phone numbers are never logged in full (only the last 4 digits visible), and message text is never logged at all.
+
+---
+
 ## Available now
 
 - `GET /api/v1/health` → `{"status": "ok"}`
@@ -500,6 +525,7 @@ The user's agreements with `outstanding_amount > 0`, **overdue first**, then by 
 - `GET /api/v1/rights` → legal routing (Part C, public; profile fallback when authed)
 - `GET / PATCH /api/v1/me` → user profile (Part C, **auth required**)
 - `POST /api/v1/jobs/analyse` → analyse a job post (Part D, **auth required**)
+- `POST /api/v1/jobs/upload` → upload a screenshot or voice note (Part D, **auth required**)
 - `POST /api/v1/jobs/{job_id}/clarification` → clarification template (Part D, **auth required**)
 - `GET /api/v1/jobs/{job_id}` → fetch a previous analysis (Part D, **auth required**)
 - `POST /api/v1/agreements` → create an agreement from a job (Part E, **auth required**)
@@ -517,6 +543,5 @@ The user's agreements with `outstanding_amount > 0`, **overdue first**, then by 
 - `GET /api/v1/agreements/{id}/payments` → payment record (Part H, **auth required**)
 - `POST /api/v1/agreements/{id}/payments` → record money received (Part H, **auth required**)
 - `GET /api/v1/payments/outstanding` → outstanding payments (Part H, **auth required**)
+- `POST /api/v1/webhooks/whatsapp` → WhatsApp ingest (Part I, **public**)
 - `GET /api/v1/mock/job-card` → a sample Job Card so you can build the UI today
-
-Endpoints coming next: `POST /api/v1/inputs` (image/audio/WhatsApp sources).

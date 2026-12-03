@@ -2,7 +2,7 @@
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.services.legal_routing import ALLOWED_SERVICE_CATEGORIES
 
@@ -32,13 +32,25 @@ class UserProfile(BaseModel):
     via_platform: Optional[bool] = None
     service_category: Optional[ServiceCategory] = None
     work_region: Optional[WorkRegion] = None
+    # WhatsApp number, normalised to digits-only with the 60 country code.
+    whatsapp_phone: Optional[str] = Field(default=None, max_length=20)
 
 
 class UpdateProfileRequest(UserProfile):
     """PATCH /me — all fields optional; only these fields are accepted,
-    unknown fields are ignored (extra="ignore")."""
+    unknown fields are ignored (extra="ignore"). whatsapp_phone is
+    normalised (+60.../60.../01... -> digits-only with country code)."""
 
     model_config = ConfigDict(extra="ignore")
+
+    @field_validator("whatsapp_phone", mode="before")
+    @classmethod
+    def _normalise_whatsapp_phone(cls, v):
+        if v is None or v == "":
+            return v
+        from app.services.phone import normalise_phone
+
+        return normalise_phone(v)
 
 
 # The profile accepts the Schedule categories plus "other" (which never

@@ -292,20 +292,42 @@ def main() -> int:
         ok = numbers == sorted(numbers, reverse=True) and numbers[0] >= 1
         _step("  -> versions newest first", 200, ok)
 
-    # 18. profile: PATCH /me then GET /rights with auth (profile fallback)
+    # 18. profile: PATCH /me (with a WhatsApp phone) then GET /rights authed
     r = httpx.patch(
         f"{BASE_URL}/api/v1/me",
         headers=auth,
         json={"display_name": "Aina Smoke", "is_citizen_pr": True, "worker_type": "per_job",
-              "via_platform": True, "work_region": "peninsular_labuan"},
+              "via_platform": True, "work_region": "peninsular_labuan",
+              "whatsapp_phone": "+60 12-345 6789"},
         timeout=15,
     )
     _expect("PATCH /api/v1/me", r, 200)
+    r = httpx.get(f"{BASE_URL}/api/v1/me", headers=auth, timeout=15)
+    if _expect("GET /api/v1/me", r, 200):
+        ok = r.json()["whatsapp_phone"] == "60123456789"  # normalised
+        _step("  -> whatsapp_phone normalised", 200, ok)
     r = httpx.get(f"{BASE_URL}/api/v1/rights", headers=auth, timeout=15)
     _expect("GET /api/v1/rights (authed)", r, 200)
     if r.status_code == 200:
         ok = r.json()["routing"] == "gig_workers_act" and r.json()["reason"]
         _step("  -> profile routes to gig_workers_act", 200, ok)
+
+    # 18b. upload: a small PNG. OCR is usually not configured in .env — a 503
+    # with the "paste the text instead" detail counts as a pass (noted).
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 128
+    r = httpx.post(
+        f"{BASE_URL}/api/v1/jobs/upload",
+        headers=auth,
+        files={"file": ("screenshot.png", png, "image/png")},
+        timeout=60,
+    )
+    if r.status_code == 200:
+        _expect("POST /jobs/upload (image)", r, 200)
+    elif r.status_code == 503:
+        _step("POST /jobs/upload (image, 503: OCR not configured)", 503, True)
+        print("      note: OCR not configured — 503 is the expected offline path")
+    else:
+        _expect("POST /jobs/upload (image)", r, 200)
 
     # 19. payments: partial then full payment on the confirmed agreement
     r = httpx.get(f"{BASE_URL}/api/v1/agreements/{agreement_id}/payments", headers=auth, timeout=15)
