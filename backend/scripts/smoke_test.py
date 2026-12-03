@@ -68,13 +68,13 @@ def _expect(name: str, response: httpx.Response, *codes: int) -> bool:
     return ok
 
 
-def _get_tokens() -> tuple[str, str] | None:
-    """Sign up (if new) or sign in the test user; return (access_token, user_id)."""
+def _get_tokens(email_env: str, password_env: str, label: str) -> tuple[str, str] | None:
+    """Sign up (if new) or sign in a test user; return (access_token, user_id)."""
     settings = get_settings()
-    email = os.environ.get("TEST_EMAIL", "")
-    password = os.environ.get("TEST_PASSWORD", "")
+    email = os.environ.get(email_env, "")
+    password = os.environ.get(password_env, "")
     if not email or not password:
-        print("FAIL  TEST_EMAIL / TEST_PASSWORD missing from .env")
+        print(f"FAIL  {email_env} / {password_env} missing from .env")
         return None
 
     auth_url = f"{settings.supabase_url}/auth/v1"
@@ -92,19 +92,47 @@ def _get_tokens() -> tuple[str, str] | None:
                 timeout=15,
             )
         except httpx.HTTPError as exc:
-            print(f"FAIL  auth ({endpoint}) unreachable: {type(exc).__name__}")
+            print(f"FAIL  auth {label} ({endpoint}) unreachable: {type(exc).__name__}")
             return None
         if r.status_code == 200:
             data = r.json()
-            return data["access_token"], data["user"]["id"]
+            if "access_token" in data:
+                return data["access_token"], data["user"]["id"]
+            # Signup 200 without a session (email confirmation on): the user
+            # row exists now, so sign in for the session.
+            if endpoint == "signup":
+                continue
+            break
         if endpoint == "token" and r.status_code in (400, 401, 422):
             continue  # wrong password vs. unknown user: try signup
         # Anything else (e.g. signup says 'already registered'): report and stop.
         reason = r.json().get("msg") or r.json().get("error_description") or "unknown"
-        print(f"FAIL  auth ({endpoint}) {r.status_code}: {reason}")
+        print(f"FAIL  auth {label} ({endpoint}) {r.status_code}: {reason}")
         return None
-    print("FAIL  auth: could not sign in or sign up")
+    # Sessionless signup happened: one sign-in attempt to get the token.
+    try:
+        r = httpx.post(
+            f"{auth_url}/token",
+            params={"grant_type": "password"},
+            headers=headers,
+            json=body,
+            timeout=15,
+        )
+    except httpx.HTTPError as exc:
+        print(f"FAIL  auth {label} (post-signup sign-in) unreachable: {type(exc).__name__}")
+        return None
+    if r.status_code == 200 and "access_token" in r.json():
+        data = r.json()
+        return data["access_token"], data["user"]["id"]
+    print(
+        f"FAIL  auth {label}: signed up but cannot sign in "
+        f"({r.status_code}; email confirmation may be required)"
+    )
     return None
+
+
+def _get_tokens_main_user() -> tuple[str, str] | None:
+    return _get_tokens("TEST_EMAIL", "TEST_PASSWORD", "main user")
 
 
 def main() -> int:
@@ -120,7 +148,7 @@ def main() -> int:
         print("\nserver not healthy — aborting")
         return 1
 
-    creds = _get_tokens()
+    creds = _get_tokens_main_user()
     if creds is None:
         return 1
     token, user_id = creds
@@ -385,6 +413,19 @@ def main() -> int:
             if _expect("POST /agreements/{id}/payments (full)", r, 200):
                 ok = r.json()["payment_status"] == "paid"
                 _step("  -> fully paid", 200, ok)
+
+    # 20. cross-user isolation: a second user must get 404 for user 1's records
+    creds2 = _get_tokens("TEST_EMAIL_2", "TEST_PASSWORD_2", "second user")
+    if creds2 is not None:
+        token2, _user_id2 = creds2
+        auth2 = {"Authorization": f"Bearer {token2}"}
+        r = httpx.get(f"{BASE_URL}/api/v1/agreements/{agreement_id}", headers=auth2, timeout=15)
+        _expect("GET /agreements/{id} as user 2 (404)", r, 404)
+        r = httpx.get(f"{BASE_URL}/api/v1/jobs/{job_id}", headers=auth2, timeout=15)
+        _expect("GET /jobs/{id} as user 2 (404)", r, 404)
+    else:
+        _step("cross-user check (TEST_EMAIL_2 not configured)", 0, False)
+        print("      note: add TEST_EMAIL_2 / TEST_PASSWORD_2 to .env to enable this check")
 
     return _finish()
 
