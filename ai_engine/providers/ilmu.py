@@ -87,8 +87,12 @@ class IlmuProvider(AIProvider):
         }
         url = f"{self.settings.base_url.rstrip('/')}/chat/completions"
         retries = self.settings.max_retries
+        deadline = time.monotonic() + self.settings.request_timeout_seconds
 
         for attempt in range(retries + 1):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ProviderTimeoutError("ILMU request timed out.") from None
             try:
                 response = self._http_client.post(
                     url,
@@ -98,16 +102,18 @@ class IlmuProvider(AIProvider):
                         "X-ILMU-No-Capture": "true",
                     },
                     json=payload,
-                    timeout=self.settings.request_timeout_seconds,
+                    timeout=remaining,
                 )
             except httpx.TimeoutException:
                 if attempt < retries:
-                    self._backoff(attempt)
+                    if not self._backoff(attempt, remaining_seconds=deadline - time.monotonic()):
+                        raise ProviderTimeoutError("ILMU request timed out.") from None
                     continue
                 raise ProviderTimeoutError("ILMU request timed out.") from None
             except httpx.NetworkError:
                 if attempt < retries:
-                    self._backoff(attempt)
+                    if not self._backoff(attempt, remaining_seconds=deadline - time.monotonic()):
+                        raise ProviderTimeoutError("ILMU request timed out.") from None
                     continue
                 raise ProviderRequestError("ILMU network request failed.") from None
 
@@ -120,17 +126,27 @@ class IlmuProvider(AIProvider):
             if response.status_code == 429:
                 ilmu_code = response.headers.get("x-ilmu-error-code", "")
                 if ilmu_code == "rate_limit.exceeded" and attempt < retries:
-                    if not self._backoff(attempt, response.headers.get("Retry-After")):
+                    if not self._backoff(
+                        attempt,
+                        response.headers.get("Retry-After"),
+                        deadline - time.monotonic(),
+                    ):
                         raise RateLimitError(
-                            "ILMU rate limit retry delay exceeds the configured backoff cap."
+                            "ILMU rate limit retry delay exceeds the configured backoff cap "
+                            "or remaining time budget."
                         )
                     continue
                 raise RateLimitError("ILMU rate limit or account quota reached (429).")
             if response.status_code in _RETRYABLE_STATUS_CODES and attempt < retries:
-                if not self._backoff(attempt, response.headers.get("Retry-After")):
+                if not self._backoff(
+                    attempt,
+                    response.headers.get("Retry-After"),
+                    deadline - time.monotonic(),
+                ):
                     raise ProviderRequestError(
                         f"ILMU request failed with HTTP {response.status_code}; "
-                        "retry delay exceeds the configured backoff cap."
+                        "retry delay exceeds the configured backoff cap or remaining time "
+                        "budget."
                     )
                 continue
             if response.status_code >= 400:
@@ -142,13 +158,19 @@ class IlmuProvider(AIProvider):
         raise ProviderRequestError("ILMU request failed after bounded retries.")
 
     @staticmethod
-    def _backoff(attempt: int, retry_after: str | None = None) -> bool:
-        """Sleep within a strict cap; decline retries whose Retry-After exceeds it."""
+    def _backoff(
+        attempt: int,
+        retry_after: str | None = None,
+        remaining_seconds: float | None = None,
+    ) -> bool:
+        """Sleep only when both retry cap and total operation budget allow it."""
         try:
             delay = float(retry_after) if retry_after else 0.25 * (2**attempt)
         except ValueError:
             delay = 0.25 * (2**attempt)
-        if delay > _MAX_BACKOFF_SECONDS:
+        if delay > _MAX_BACKOFF_SECONDS or (
+            remaining_seconds is not None and delay >= remaining_seconds
+        ):
             return False
         time.sleep(max(delay, 0.0))
         return True

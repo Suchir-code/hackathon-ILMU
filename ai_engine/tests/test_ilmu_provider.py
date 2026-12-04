@@ -17,10 +17,25 @@ from ai_engine.exceptions import (
     RateLimitError,
 )
 from ai_engine.factory import create_provider
+from ai_engine.providers import get_provider
 from ai_engine.providers.base import AIProvider
 from ai_engine.providers.ilmu import IlmuProvider
 from ai_engine.providers.mock import MockAIProvider
 from ai_engine.schemas import JobFields
+
+
+@pytest.fixture(autouse=True)
+def isolate_proxy_environment(monkeypatch):
+    """Keep local provider-construction tests independent of workstation proxies."""
+    for name in (
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "ALL_PROXY",
+        "http_proxy",
+        "https_proxy",
+        "all_proxy",
+    ):
+        monkeypatch.delenv(name, raising=False)
 
 
 def settings(**overrides) -> AISettings:
@@ -62,6 +77,13 @@ def test_factory_selects_both_providers_and_preserves_shared_interface():
 def test_factory_rejects_ilmu_without_credentials():
     with pytest.raises(ProviderConfigurationError, match="AI_ENGINE_ILMU_API_KEY"):
         create_provider(AISettings(_env_file=None, provider="ilmu"))
+
+
+def test_public_provider_entry_point_selects_ilmu_and_fails_without_key():
+    configured = settings()
+    assert isinstance(get_provider(configured, require_real=True), IlmuProvider)
+    with pytest.raises(ProviderConfigurationError, match="AI_ENGINE_ILMU_API_KEY"):
+        get_provider(AISettings(_env_file=None, provider="ilmu"), require_real=True)
 
 
 def test_success_parses_contract_and_constructs_documented_request():
@@ -135,7 +157,10 @@ def test_retryable_rate_limit_retries_but_quota_limit_does_not(monkeypatch):
             ),
         )[1]
     )
-    with pytest.raises(RateLimitError, match="exceeds the configured backoff cap"):
+    with pytest.raises(
+        RateLimitError,
+        match="configured backoff cap or remaining time budget",
+    ):
         long_wait.extract_job_information("input")
     assert len(long_wait_calls) == 1
 
@@ -230,7 +255,24 @@ def test_custom_endpoint_model_timeout_and_no_silent_mock_fallback():
     assert make_provider(handler, config).extract_job_information("input").job_title == "Crew"
     assert captured["url"] == "https://example.test/api/v1/chat/completions"
     assert captured["model"] == "ilmu-v3.1"
-    assert captured["timeout"]["read"] == 7
+    assert 0 < captured["timeout"]["read"] <= 7
+
+
+def test_backend_payload_uses_contract_money_and_time_wire_formats():
+    fields = JobFields.model_validate(
+        {
+            "payment_amount": "120.50",
+            "start_time": "08:05",
+            "end_time": "18:30",
+            "payment_unit": "day",
+        }
+    )
+    payload = fields.as_backend_payload()
+    assert payload["payment_amount"] == "120.50"
+    assert payload["start_time"] == "08:05"
+    assert payload["end_time"] == "18:30"
+    assert payload["currency"] == "MYR"
+    assert payload["payment_deadline"] is None
 
 
 def test_settings_validate_provider_retry_and_timeout_values():

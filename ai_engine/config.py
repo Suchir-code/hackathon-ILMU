@@ -20,7 +20,9 @@ class AISettings(BaseSettings):
     provider: str = "mock"
     base_url: str = "https://api.ilmu.ai/v1"
     model: str = "ilmu-mini-v3.3"
-    request_timeout_seconds: float = Field(default=30.0, gt=0, le=180)
+    # Keep an operation within the backend adapter's 20-second join timeout,
+    # with a small margin for returning and validating the response.
+    request_timeout_seconds: float = Field(default=15.0, gt=0, le=18)
     max_retries: int = Field(default=2, ge=0, le=3)
     ilmu_api_key: SecretStr | None = None
 

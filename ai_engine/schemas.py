@@ -51,5 +51,15 @@ class JobFields(BaseModel):
     uncertain_fields: list[str] = Field(default_factory=list)
 
     def as_backend_payload(self) -> dict[str, object]:
-        """Serialize values into JSON-compatible forms accepted by backend Pydantic."""
-        return self.model_dump(mode="json")
+        """Serialize using the backend contract's exact wire representations.
+
+        The backend contract serializes money with two decimal places and times
+        as ``HH:MM``. Dates and enums use Pydantic's JSON-compatible forms.
+        """
+        payload = self.model_dump(mode="json")
+        if self.payment_amount is not None:
+            payload["payment_amount"] = f"{self.payment_amount:.2f}"
+        for name in ("start_time", "end_time"):
+            value = getattr(self, name)
+            payload[name] = value.strftime("%H:%M") if value is not None else None
+        return payload

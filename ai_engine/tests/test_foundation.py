@@ -7,7 +7,8 @@ from pydantic import ValidationError
 
 from ai_engine import JobFields, MockAIProvider
 from ai_engine.config import AISettings
-from ai_engine.exceptions import InvalidInputError, ProviderError
+from ai_engine.exceptions import InvalidInputError, ProviderConfigurationError, ProviderError
+from ai_engine.providers import get_provider
 from ai_engine.providers.base import AIProvider
 from ai_engine.schemas import PaymentMethod, PaymentUnit
 
@@ -38,7 +39,28 @@ def test_mock_provider_is_deterministic_and_has_backend_fields():
     assert first.uncertain_fields == ["payment_deadline"]
     payload = first.as_backend_payload()
     assert set(payload) == set(JobFields.model_fields)
-    assert payload["payment_amount"] == "120"
+    assert payload["payment_amount"] == "120.00"
+    assert payload["start_time"] == "08:00"
+    assert payload["end_time"] == "18:00"
+    assert payload["work_date"] == "2026-12-13"
+    assert payload["payment_deadline"] is None
+
+
+def test_backend_provider_entry_point_uses_configured_factory(monkeypatch):
+    monkeypatch.setattr(
+        "ai_engine.providers.get_settings",
+        lambda: AISettings(_env_file=None, provider="mock"),
+    )
+    provider = get_provider()
+    assert isinstance(provider, MockAIProvider)
+    # The backend passes the optional reference date positionally.
+    result = provider.extract_job_information("job text", "2026-12-01")
+    assert isinstance(result, JobFields)
+
+
+def test_real_inference_request_cannot_use_mock_provider():
+    with pytest.raises(ProviderConfigurationError, match="(?i)real AI inference"):
+        get_provider(AISettings(_env_file=None, provider="mock"), require_real=True)
 
 
 def test_schema_validates_values_and_rejects_invalid_contract_values():
