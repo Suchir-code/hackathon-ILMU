@@ -10,6 +10,7 @@ export const fields = {
     work_location: 'Work location',
     responsibilities: 'Responsibilities',
     payment_amount: 'Payment amount',
+    payment_unit: 'Payment unit',
     currency: 'Currency',
     payment_method: 'Payment method',
     payment_deadline: 'Payment deadline',
@@ -28,11 +29,17 @@ export const empty = Object.fromEntries(keys.map(k => [k, null])) as Terms;
 export type Status = 'draft' | 'awaiting_confirmation' | 'confirmation_recorded' | 'acknowledgement_submitted' | 'revision_pending' | 'cancelled';
 
 export type Risk = {
-    assessment_status: 'warning_signs_detected' | 'more_information_required' | 'no_warning_signs_identified';
+    assessment_status:
+        | 'warning_signs_detected'
+        | 'more_information_required'
+        | 'no_warning_signs_identified';
+
     risk_indicators: {
         label: string;
         explanation: string;
+        evidence?: string | null;
     }[];
+
     explanation: string;
 };
 
@@ -44,6 +51,7 @@ export type Job = {
     ambiguous_fields: Key[];
     source_references: Partial<Record<Key, string>>;
     risk: Risk;
+    warnings?: string[];
 };
 
 export type Version = {
