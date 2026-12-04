@@ -7,25 +7,57 @@ const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const auth = url && key ? createClient(url, key) : null;
 
-async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-    const token = (await auth?.auth.getSession())?.data.session?.access_token;
+async function request<T>(
+    path: string,
+    method = 'GET',
+    body?: unknown
+): Promise<T> {
+    const token = (
+        await auth?.auth.getSession()
+    )?.data.session?.access_token;
+
     const form = body instanceof FormData;
-    const r = await fetch(base + path, {
-        method,
-        headers: {
-            ...(!form ? {
-                'Content-Type': 'application/json'
-            } : {}),
-            ...(token ? {
-                Authorization: `Bearer ${token}`
-            } : {})
-        },
-        body: body === undefined ? undefined : form ? body : JSON.stringify(body),
-        signal: AbortSignal.timeout(30000)
-    });
-    if (!r.ok)
-        throw Error(`Request failed (${r.status}). Please retry or contact support.`);
-    return r.json() as Promise<T>;
+
+    const response = await fetch(
+        base.replace(/\/+$/, '') + path,
+        {
+            method,
+            headers: {
+                ...(body !== undefined && !form
+                    ? { 'Content-Type': 'application/json' }
+                    : {}),
+                ...(token
+                    ? { Authorization: `Bearer ${token}` }
+                    : {})
+            },
+            body:
+                body === undefined
+                    ? undefined
+                    : form
+                        ? body
+                        : JSON.stringify(body),
+            signal: AbortSignal.timeout(30000)
+        }
+    );
+
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+
+        const detail =
+            typeof error?.detail === 'string'
+                ? error.detail
+                : Array.isArray(error?.detail)
+                    ? error.detail
+                        .map((item: { msg?: string }) =>
+                            item.msg || 'Invalid input'
+                        )
+                        .join('; ')
+                    : `Request failed (${response.status}).`;
+
+        throw new Error(detail);
+    }
+
+    return response.json() as Promise<T>;
 }
 
 const id = () => crypto.randomUUID();
