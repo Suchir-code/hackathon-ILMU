@@ -21,9 +21,23 @@ export function EmployerConfirmation() {
   const { t } = useUI();
 
   useEffect(() => {
-    a.run(async () =>
-      V((await api.publicGet(token)).version)
-    );
+      V(null);
+      C('');
+      D('');
+
+      let active = true;
+
+      a.run(async () => {
+          const result = await api.publicGet(token);
+
+          if (active) {
+              V(result.version);
+          }
+      });
+
+      return () => {
+          active = false;
+      };
   }, [token]);
 
   return (
@@ -64,6 +78,7 @@ export function EmployerConfirmation() {
 
               <textarea
                 value={comment}
+                maxLength={1000}
                 onChange={e => C(e.target.value)}
                 placeholder={t(
                   'Nyatakan butiran yang perlu dibetulkan...',
@@ -76,13 +91,23 @@ export function EmployerConfirmation() {
               disabled={a.busy}
               onClick={() =>
                 a.run(async () => {
-                  await api.confirm(
-                    token,
-                    'acknowledge',
-                    ''
+
+                  const result = await api.confirm(
+                      token,
+                      'acknowledge',
+                      ''
                   );
 
-                  D('acknowledged');
+                  if (result.result !== 'confirmed') {
+                      throw new Error(
+                          t(
+                              'Pengesahan tidak berjaya.',
+                              'Confirmation was unsuccessful.'
+                          )
+                      );
+                  }
+
+                  D('acknowledged');                  
                 })
               }
             >
@@ -97,13 +122,23 @@ export function EmployerConfirmation() {
               disabled={a.busy || !comment.trim()}
               onClick={() =>
                 a.run(async () => {
-                  await api.confirm(
-                    token,
-                    'request_correction',
-                    comment
+                  const result = await api.confirm(
+                      token,
+                      'request_correction',
+                      comment.trim()
                   );
 
-                  D('correction_requested');
+                  if (result.result !== 'correction_requested') {
+                      throw new Error(
+                          t(
+                              'Permintaan pembetulan tidak berjaya.',
+                              'Correction request was unsuccessful.'
+                          )
+                      );
+                  }
+
+                  D('correction_requested');                  
+
                 })
               }
             >
