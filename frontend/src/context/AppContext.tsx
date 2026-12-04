@@ -1,24 +1,25 @@
 import { createContext, useContext } from 'react';
-import { keys, fields, type Terms } from '../model';
+import { fields, type Terms, type Key } from '../model';
 
-const bm = [
-  'Tajuk kerja',
-  'Penerangan kerja',
-  'Pihak pengupah',
-  'Nama pekerja',
-  'Tarikh kerja',
-  'Masa mula',
-  'Masa tamat',
-  'Tempoh kerja (jam)',
-  'Lokasi',
-  'Tanggungjawab',
-  'Jumlah upah',
-  'Mata wang',
-  'Kaedah bayaran',
-  'Tarikh bayaran',
-  'Kewajipan tambahan',
-  'Faedah',
-];
+const bm: Record<Key, string> = {
+    job_title: 'Tajuk kerja',
+    job_description: 'Penerangan kerja',
+    hiring_party: 'Pihak pengupah',
+    worker_name: 'Nama pekerja',
+    work_date: 'Tarikh kerja',
+    start_time: 'Masa mula',
+    end_time: 'Masa tamat',
+    working_duration: 'Tempoh kerja',
+    work_location: 'Lokasi',
+    responsibilities: 'Tanggungjawab',
+    payment_amount: 'Jumlah upah',
+    payment_unit: 'Unit bayaran',
+    currency: 'Mata wang',
+    payment_method: 'Kaedah bayaran',
+    payment_deadline: 'Tarikh bayaran',
+    additional_obligations: 'Kewajipan tambahan',
+    benefits: 'Faedah',
+};
 
 const dynamicTranslations: Record<string, string> = {
   'Hiring party unknown':
@@ -54,9 +55,9 @@ export const useUI = () => {
       c.lang === 'ms' ? m : e,
 
     label: (k: keyof Terms) =>
-      c.lang === 'ms'
-        ? bm[keys.indexOf(k)]
-        : fields[k],
+        c.lang === 'ms'
+            ? bm[k]
+            : fields[k],
 
     translate: (value: string) =>
       c.lang === 'ms'
