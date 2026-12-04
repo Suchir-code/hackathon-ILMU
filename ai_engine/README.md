@@ -35,6 +35,53 @@ payload = fields.as_backend_payload()
 
 `as_backend_payload()` emits money as a two-decimal string and times as `HH:MM`, matching the backend's serializers and checked-in JSON Schema.
 
+## Contextual agreement-change extraction
+
+The backend's current `POST /agreements/{id}/changes/analyse` flow extracts a partial `JobFields` value and passes it to `detect_changes(confirmed, new_fields)`. The AI method therefore accepts the confirmed fields as context and returns a partial `JobFields`; backend comparison, explanations, persistence, revision history and acceptance remain backend responsibilities.
+
+```python
+from ai_engine import extract_proposed_changes
+
+proposed = extract_proposed_changes(
+    confirmed_fields,          # backend or AI Pydantic JobFields, or a matching mapping
+    masked_employer_message,
+    today="2026-12-01",
+    require_real=True,         # fail if AI_ENGINE_PROVIDER is mock
+)
+changes = detect_changes(confirmed_fields, proposed)
+```
+
+The call is synchronous. It raises `InvalidInputError` for invalid inputs, configuration/provider errors for unavailable inference, and `ProviderResponseError` for malformed or unsupported model output. It sends the existing agreement and new message as untrusted contextual data through the same ILMU HTTP client, credentials, privacy header and bounded retry budget as ordinary extraction. It does not log either text.
+
+The internal validated model response contains `changes` and `ambiguous_fields`. A change identifies a `JobFields` field, operation (`set`, `increase`, `decrease`, or `append`), value or adjustment, exact supporting quote, and a duration unit when relevant. The public result is still `JobFields` for the backend comparator:
+
+- Absolute values are parsed and validated against the field's actual type and enum.
+- Relative payment adjustments use `Decimal` and the confirmed payment unit. Currency/unit changes combined with a relative amount are left uncertain. Values more precise than the backend's two-decimal currency precision are omitted and marked uncertain instead of rounded.
+- Relative duration adjustments use deterministic arithmetic on a parseable confirmed hours/minutes value. Unsupported existing duration text is left uncertain.
+- Added responsibilities are appended to the confirmed text; an explicit complete replacement uses `set`.
+- Omitted fields remain unset. Because `currency` is non-null with a `MYR` default in the shared schema, the confirmed currency is carried through so an omitted currency cannot become a false change.
+- Ambiguous operations are excluded from field values and recorded in `uncertain_fields`.
+
+Example: if confirmed pay is `150.00` per day and duration is `6 hours`, the message `Stay lagi 3 jam, upah kurang RM30.` can yield `working_duration="9 hours"` and `payment_amount=Decimal("120.00")`; all other terms stay unset. The backend then performs its existing deterministic comparison.
+
+The current backend comparator ignores `uncertain_fields`, and its response has no unresolved-fields member. An ambiguity-only message can therefore appear as “no changes.” The backend/API should expose `new_fields.uncertain_fields` to the worker (for example, an `unresolved_fields: list[str] = []` response member). Explicit removals are also not representable by partial `JobFields`: `None` means “not stated” and the comparator skips it. Supporting removal requires a coordinated backend representation such as explicit `clear_fields`, which the comparator, revision application and API must handle. This implementation conservatively returns such cases as uncertain; it never clears a term automatically.
+
+`MockAIProvider.extract_proposed_changes()` validates inputs and returns no interpreted changes. It is only a deterministic stub and must not be presented as real change understanding.
+
+## Synthetic evaluation set
+
+`ai_engine/evaluations/agreement_change_cases.json` contains 34 synthetic labelled cases spanning Malay, English and mixed-language absolute/relative changes, multiple fields, omissions, no-change messages, ambiguity, conflicts, removals and prompt-injection text. The expected values are development labels, not measured model accuracy.
+
+An optional live evaluation makes one inference request per selected case and is never part of pytest:
+
+```powershell
+$env:AI_ENGINE_PROVIDER = "ilmu"
+$env:AI_ENGINE_ILMU_API_KEY = "<runtime inference key>"
+python -m ai_engine.evaluate_changes --live --limit 5
+```
+
+The CLI requires `--live`, caps selection to the dataset size and reports only case IDs and match counts. It compares exact outputs to synthetic labels; this small set is not a validated benchmark.
+
 ## Opt-in live smoke test
 
 This sends synthetic, non-sensitive text and is not part of pytest:

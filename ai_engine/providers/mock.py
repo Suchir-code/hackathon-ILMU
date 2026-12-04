@@ -3,6 +3,7 @@
 from datetime import date, time
 from decimal import Decimal
 
+from ai_engine.change_extraction import validate_change_request
 from ai_engine.exceptions import InvalidInputError
 from ai_engine.providers.base import AIProvider
 from ai_engine.schemas import JobFields, PaymentMethod, PaymentUnit
@@ -40,3 +41,10 @@ class MockAIProvider(AIProvider):
             },
             uncertain_fields=["payment_deadline"],
         )
+
+    def extract_proposed_changes(
+        self, confirmed: JobFields, text: str, today: str | None = None
+    ) -> JobFields:
+        """Validate inputs and return no changes; the mock does no interpretation."""
+        validate_change_request(confirmed, text, today)
+        return JobFields(currency=confirmed.currency)

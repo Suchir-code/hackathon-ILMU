@@ -15,6 +15,9 @@ dev = ["pytest>=8.0", "ruff>=0.6"]
 [tool.setuptools.packages.find]
 include = ["ai_engine*"]
 
+[tool.setuptools.package-data]
+ai_engine = ["evaluations/*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["ai_engine/tests"]
 
