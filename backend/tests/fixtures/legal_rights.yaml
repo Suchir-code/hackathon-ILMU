@@ -1,0 +1,32 @@
+# Test fixture: same shape as app/core/legal_rights.yaml, but with verified
+# items so the filtering logic and the /api/v1/rights endpoint are testable.
+
+gig_workers_act:
+  - law: "Gig Workers Act (test)"
+    title: "Verified gig worker rights (test)"
+    summary: "Verified summary for tests."
+    source_name: "Test Source"
+    source_url: "https://example.com/gig"
+    verified: true
+  - law: "Gig Workers Act (test, unverified)"
+    title: "Unverified item that must be filtered out"
+    summary: "Should never appear in a response."
+    source_name: "Test Source"
+    source_url: "https://example.com/gig-unverified"
+    verified: false
+
+employment_act:
+  - law: "Employment Act (test)"
+    title: "Verified part-time employee rights (test)"
+    summary: "Verified summary for tests."
+    source_name: "Test Source"
+    source_url: "https://example.com/employment"
+    verified: true
+
+general:
+  - law: "General information (test)"
+    title: "Verified general rights (test)"
+    summary: "Verified summary for tests."
+    source_name: "Test Source"
+    source_url: "https://example.com/general"
+    verified: true

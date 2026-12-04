@@ -1,0 +1,243 @@
+{
+  "$defs": {
+    "PaymentMethod": {
+      "enum": [
+        "bank_transfer",
+        "cash",
+        "ewallet",
+        "other"
+      ],
+      "title": "PaymentMethod",
+      "type": "string"
+    },
+    "PaymentUnit": {
+      "enum": [
+        "hour",
+        "day",
+        "week",
+        "month",
+        "job"
+      ],
+      "title": "PaymentUnit",
+      "type": "string"
+    }
+  },
+  "description": "What the extractor returns: extract_job_information(text) -> JobFields.\n\nRule: if something is not in the text, return null. Never guess.\nMoney fields are Decimal, never float, to avoid rounding surprises.\nOn the wire: money as \"120.00\" (2 decimals), times as \"HH:MM\".",
+  "properties": {
+    "job_title": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Job Title"
+    },
+    "job_description": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Job Description"
+    },
+    "hiring_party": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Hiring Party"
+    },
+    "worker_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Worker Name"
+    },
+    "work_date": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Work Date"
+    },
+    "start_time": {
+      "anyOf": [
+        {
+          "pattern": "HH:MM",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Start Time"
+    },
+    "end_time": {
+      "anyOf": [
+        {
+          "pattern": "HH:MM",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "End Time"
+    },
+    "working_duration": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Working Duration"
+    },
+    "work_location": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Work Location"
+    },
+    "responsibilities": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Responsibilities"
+    },
+    "payment_amount": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Payment Amount"
+    },
+    "payment_unit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PaymentUnit"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "currency": {
+      "default": "MYR",
+      "title": "Currency",
+      "type": "string"
+    },
+    "payment_method": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PaymentMethod"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "payment_deadline": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Payment Deadline"
+    },
+    "additional_terms": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Additional Terms"
+    },
+    "benefits": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Benefits"
+    },
+    "source_quotes": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Source Quotes",
+      "type": "object"
+    },
+    "uncertain_fields": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Uncertain Fields",
+      "type": "array"
+    }
+  },
+  "title": "JobFields",
+  "type": "object"
+}

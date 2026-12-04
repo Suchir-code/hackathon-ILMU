@@ -1,0 +1,10 @@
+{
+  "agreement_id": "6b1f2c1e-4c1a-4f57-9a8e-2d3c5b7e9f10",
+  "expected_amount": "120.00",
+  "payment_unit": "day",
+  "received_amount": "50.00",
+  "outstanding_amount": "70.00",
+  "payment_deadline": "2026-12-20",
+  "payment_status": "partially_paid",
+  "last_updated_at": "2026-12-03T12:00:00Z"
+}

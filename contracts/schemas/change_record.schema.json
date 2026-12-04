@@ -1,0 +1,54 @@
+{
+  "description": "GET /agreements/{id}/changes \u2014 one stored agreement_changes row.",
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "changed_fields": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Changed Fields",
+      "type": "array"
+    },
+    "review_status": {
+      "title": "Review Status",
+      "type": "string"
+    },
+    "proposed_version_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Proposed Version Id"
+    },
+    "created_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Created At"
+    }
+  },
+  "required": [
+    "id",
+    "changed_fields",
+    "review_status"
+  ],
+  "title": "ChangeRecord",
+  "type": "object"
+}

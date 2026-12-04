@@ -1,0 +1,60 @@
+{
+  "$defs": {
+    "AssessmentStatus": {
+      "enum": [
+        "warning_signs_detected",
+        "more_information_required",
+        "no_warning_signs_identified"
+      ],
+      "title": "AssessmentStatus",
+      "type": "string"
+    },
+    "RiskIndicator": {
+      "description": "One rule-based warning sign: what fired, why, and the quote behind it.",
+      "properties": {
+        "type": {
+          "title": "Type",
+          "type": "string"
+        },
+        "explanation": {
+          "title": "Explanation",
+          "type": "string"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence"
+        }
+      },
+      "required": [
+        "type",
+        "explanation"
+      ],
+      "title": "RiskIndicator",
+      "type": "object"
+    }
+  },
+  "description": "Rule-based risk summary that replaces the old scam_flags list.",
+  "properties": {
+    "assessment_status": {
+      "$ref": "#/$defs/AssessmentStatus",
+      "default": "no_warning_signs_identified"
+    },
+    "indicators": {
+      "items": {
+        "$ref": "#/$defs/RiskIndicator"
+      },
+      "title": "Indicators",
+      "type": "array"
+    }
+  },
+  "title": "RiskAssessment",
+  "type": "object"
+}

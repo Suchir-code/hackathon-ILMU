@@ -1,0 +1,104 @@
+{
+  "$defs": {
+    "PaymentUnit": {
+      "enum": [
+        "hour",
+        "day",
+        "week",
+        "month",
+        "job"
+      ],
+      "title": "PaymentUnit",
+      "type": "string"
+    }
+  },
+  "properties": {
+    "agreement_id": {
+      "format": "uuid",
+      "title": "Agreement Id",
+      "type": "string"
+    },
+    "expected_amount": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Expected Amount"
+    },
+    "payment_unit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PaymentUnit"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "received_amount": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Received Amount"
+    },
+    "outstanding_amount": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Outstanding Amount"
+    },
+    "payment_deadline": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Payment Deadline"
+    },
+    "payment_status": {
+      "title": "Payment Status",
+      "type": "string"
+    },
+    "last_updated_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Last Updated At"
+    }
+  },
+  "required": [
+    "agreement_id",
+    "payment_status"
+  ],
+  "title": "PaymentRecord",
+  "type": "object"
+}
