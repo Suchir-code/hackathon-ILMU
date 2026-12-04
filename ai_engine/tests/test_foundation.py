@@ -34,6 +34,8 @@ def test_mock_provider_is_deterministic_and_has_backend_fields():
     assert first.payment_amount == Decimal("120")
     assert first.payment_unit is PaymentUnit.day
     assert first.payment_method is PaymentMethod.bank_transfer
+    assert first.hiring_party == "Encik Faiz (Faiz Events)"
+    assert first.uncertain_fields == ["payment_deadline"]
     payload = first.as_backend_payload()
     assert set(payload) == set(JobFields.model_fields)
     assert payload["payment_amount"] == "120"

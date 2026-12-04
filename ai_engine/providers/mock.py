@@ -19,7 +19,7 @@ class MockAIProvider(AIProvider):
         return JobFields(
             job_title="Event crew for a wedding",
             job_description="Setup, usher, and cleanup for a wedding reception",
-            hiring_party=None,
+            hiring_party="Encik Faiz (Faiz Events)",
             worker_name="Aina",
             work_date=date(2026, 12, 13),
             start_time=time(8, 0),
@@ -38,5 +38,5 @@ class MockAIProvider(AIProvider):
                 "payment_amount": "RM120 sehari",
                 "additional_terms": "bayar lepas event",
             },
-            uncertain_fields=[],
+            uncertain_fields=["payment_deadline"],
         )
