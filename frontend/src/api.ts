@@ -1,5 +1,18 @@
 import { createClient } from '@supabase/supabase-js';
-import { type Job, type Agreement, type Terms, type Comparison, empty, sample, updateSample, cents, money } from './model';
+import {
+    type Job,
+    type Agreement,
+    type Terms,
+    type Comparison,
+    type Key,
+    type Risk,
+    keys,
+    empty,
+    sample,
+    updateSample,
+    cents,
+    money
+} from './model';
 
 export const demo = import.meta.env.VITE_DEMO_MODE !== 'false';
 const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
@@ -60,6 +73,31 @@ async function request<T>(
     return response.json() as Promise<T>;
 }
 
+type BackendFields = Partial<
+    Record<Exclude<Key, 'additional_obligations'>, string | null>
+> & {
+    additional_terms?: string | null;
+    source_quotes?: Record<string, string>;
+    uncertain_fields?: string[];
+};
+
+type BackendRisk = {
+    assessment_status: Risk['assessment_status'];
+    indicators: {
+        type: string;
+        explanation: string;
+        evidence?: string | null;
+    }[];
+};
+
+type BackendJob = {
+    job_id: string;
+    fields: BackendFields;
+    missing_fields: string[];
+    risk_assessment: BackendRisk;
+    warnings?: string[];
+};
+
 const id = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
 let records: Agreement[] = [];
@@ -87,14 +125,30 @@ export const api = {
     async analyse(text: string, file: File | null): Promise<Job> {
         if (!demo) {
             if (file) {
-                const f = new FormData();
-                f.append('file', file);
-                return request('/jobs/upload', 'POST', f);
+                const form = new FormData();
+                form.append('file', file);
+
+                const result = await request<BackendJob>(
+                    '/jobs/upload',
+                    'POST',
+                    form
+                );
+
+                return toFrontendJob(result);
             }
-            return request('/jobs/analyse', 'POST', {
-                text
-            });
+
+            const result = await request<BackendJob>(
+                '/jobs/analyse',
+                'POST',
+                {
+                    text,
+                    source_type: 'text'
+                }
+            );
+
+            return toFrontendJob(result, text);
         }
+
         if (file || text !== sample)
             throw Error('Demo only supports the supplied example. Live extraction requires the backend.');
         return {
@@ -304,3 +358,105 @@ export const api = {
         return clone(a);
     }
 };
+
+function toFrontendKey(field: string): Key | undefined {
+    const mapped =
+        field === 'additional_terms'
+            ? 'additional_obligations'
+            : field;
+
+    return keys.find(key => key === mapped);
+}
+
+function toFrontendKeys(fields: string[]): Key[] {
+    return fields
+        .map(toFrontendKey)
+        .filter((key): key is Key => key !== undefined);
+}
+
+function toFrontendTerms(fields: BackendFields): Terms {
+    const terms: Terms = { ...empty };
+
+    for (const key of keys) {
+        terms[key] =
+            key === 'additional_obligations'
+                ? fields.additional_terms ?? null
+                : fields[key] ?? null;
+    }
+
+    return terms;
+}
+
+function toBackendFields(job: Job): BackendFields {
+    const {
+        additional_obligations,
+        ...remainingTerms
+    } = job.terms;
+
+    const sourceQuotes: Record<string, string> = {};
+
+    for (const [key, value] of Object.entries(job.source_references)) {
+        if (typeof value === 'string') {
+            const backendKey =
+                key === 'additional_obligations'
+                    ? 'additional_terms'
+                    : key;
+
+            sourceQuotes[backendKey] = value;
+        }
+    }
+
+    return {
+        ...remainingTerms,
+        additional_terms: additional_obligations,
+        currency: remainingTerms.currency || 'MYR',
+        source_quotes: sourceQuotes,
+        uncertain_fields: job.ambiguous_fields.map(key =>
+            key === 'additional_obligations'
+                ? 'additional_terms'
+                : key
+        )
+    };
+}
+
+function toFrontendRisk(risk: BackendRisk): Risk {
+    return {
+        assessment_status: risk.assessment_status,
+        risk_indicators: risk.indicators.map(indicator => ({
+            label: indicator.type.replace(/_/g, ' '),
+            explanation: indicator.explanation,
+            evidence: indicator.evidence
+        })),
+        explanation: ''
+    };
+}
+
+function toFrontendJob(
+    data: BackendJob,
+    originalText = ''
+): Job {
+    const sourceReferences: Partial<Record<Key, string>> = {};
+
+    for (const [field, quote] of Object.entries(
+        data.fields.source_quotes ?? {}
+    )) {
+        const key = toFrontendKey(field);
+
+        if (key) {
+            sourceReferences[key] = quote;
+        }
+    }
+
+    return {
+        id: data.job_id,
+        normalised_text: originalText,
+        terms: toFrontendTerms(data.fields),
+        missing_fields: toFrontendKeys(data.missing_fields),
+        ambiguous_fields: toFrontendKeys(
+            data.fields.uncertain_fields ?? []
+        ),
+        source_references: sourceReferences,
+        risk: toFrontendRisk(data.risk_assessment),
+        warnings: data.warnings ?? []
+    };
+}
