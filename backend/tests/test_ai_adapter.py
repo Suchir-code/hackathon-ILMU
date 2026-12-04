@@ -126,23 +126,36 @@ def test_factory_used_when_present(monkeypatch):
             return _StubJobFields(_valid_payload())
 
     provider = _Provider()
-    factory = lambda: provider  # noqa: E731
+    factory_kwargs = {}
+
+    def factory(**kwargs):
+        factory_kwargs.update(kwargs)
+        return provider
+
     _install_ai_engine(monkeypatch, factory=factory, provider=provider)
     assert ai_adapter.get_provider() is provider
+    # The factory is asked for a REAL provider (fail closed on mock config).
+    assert factory_kwargs == {"require_real": True}
     result = ai_adapter.extract("some job text")
     assert result.job_title == "Event crew"
     assert calls["count"] == 1
 
 
-def test_mock_provider_fallback_when_factory_absent(monkeypatch):
+def test_missing_factory_raises_ai_engine_not_installed(monkeypatch):
+    """No get_provider on ai_engine.providers -> AIEngineNotInstalled (no
+    MockAIProvider fallback). extract() maps it to 503."""
+    from fastapi import HTTPException as _HTTPException
+
     from app.services import ai_adapter
 
     _set_mock_mode(monkeypatch, False)
     _install_ai_engine(monkeypatch, factory=None)  # no get_provider attribute
-    provider = ai_adapter.get_provider()
-    assert isinstance(provider, _FallbackProvider)
-    result = ai_adapter.extract("some job text")
-    assert result.job_title == "from fallback"
+    with pytest.raises(ai_adapter.AIEngineNotInstalled):
+        ai_adapter.get_provider()
+    with pytest.raises(_HTTPException) as exc_info:
+        ai_adapter.extract("some job text")
+    assert exc_info.value.status_code == 503
+    assert exc_info.value.detail == "AI service is unavailable. Please try again."
 
 
 def test_ai_engine_not_installed_is_controlled(monkeypatch):
@@ -164,7 +177,7 @@ def _adapter_with_provider(monkeypatch, provider):
     _set_mock_mode(monkeypatch, False)
     _install_ai_engine(
         monkeypatch,
-        factory=lambda: provider,
+        factory=lambda **_kwargs: provider,
         provider=provider,
         exceptions={"InvalidInputError": InvalidInputError, "ProviderError": ProviderError},
     )
@@ -286,3 +299,85 @@ def test_ai_engine_not_installed_in_extract_maps_to_503(monkeypatch, caplog):
     assert exc_info.value.detail == "AI service is unavailable. Please try again."
     assert "ai_engine not installed" in caplog.text
     assert "USE_MOCK_AI=true or install ai_engine" in caplog.text
+
+
+# --- Fail-closed: real AI required but provider is mock ------------------------
+
+
+class ProviderConfigurationError(ProviderError):
+    """ai_engine raises this (a ProviderError subclass) when a mock provider
+    is configured but real AI was requested."""
+
+
+def test_provider_configuration_error_maps_to_503(monkeypatch):
+    """USE_MOCK_AI=false + AI_ENGINE_PROVIDER=mock: the factory raises
+    ProviderConfigurationError during get_provider(); extract() must map it
+    to 503, never silently return mock data."""
+    from fastapi import HTTPException as _HTTPException
+
+    from app.services import ai_adapter
+
+    _set_mock_mode(monkeypatch, False)
+
+    def factory(**_kwargs):
+        raise ProviderConfigurationError(
+            "AI_ENGINE_PROVIDER is 'mock' but a real provider is required"
+        )
+
+    _install_ai_engine(
+        monkeypatch,
+        factory=factory,
+        exceptions={"InvalidInputError": InvalidInputError, "ProviderError": ProviderError},
+    )
+    with pytest.raises(_HTTPException) as exc_info:
+        ai_adapter.extract("job text")
+    assert exc_info.value.status_code == 503
+    assert exc_info.value.detail == "AI service is unavailable. Please try again."
+
+
+def test_provider_configuration_error_never_leaks_key(monkeypatch, caplog):
+    """The log line records the error type only, never the message (which
+    could echo a mis-pasted API key)."""
+    from fastapi import HTTPException as _HTTPException
+
+    from app.services import ai_adapter
+
+    _set_mock_mode(monkeypatch, False)
+    secret_fragment = "sk-ILMU-super-secret-value"
+
+    def factory(**_kwargs):
+        raise ProviderConfigurationError(f"bad key {secret_fragment}")
+
+    _install_ai_engine(
+        monkeypatch,
+        factory=factory,
+        exceptions={"InvalidInputError": InvalidInputError, "ProviderError": ProviderError},
+    )
+    with caplog.at_level("WARNING"), pytest.raises(_HTTPException):
+        ai_adapter.extract("job text")
+    for record in caplog.records:
+        assert secret_fragment not in record.getMessage()
+
+
+def test_get_provider_passes_require_real(monkeypatch):
+    """The factory must be called with require_real=True so ai_engine can
+    fail closed on a mock provider configuration."""
+    from app.services import ai_adapter
+
+    _set_mock_mode(monkeypatch, False)
+    seen = {}
+
+    class _Provider:
+        def extract_job_information(self, text, today=None):
+            return _StubJobFields(_valid_payload())
+
+    provider = _Provider()
+
+    def factory(**kwargs):
+        seen.update(kwargs)
+        return provider
+
+    _install_ai_engine(monkeypatch, factory=factory, provider=provider)
+    built = ai_adapter.get_provider()
+    assert built is provider
+    assert seen == {"require_real": True}
