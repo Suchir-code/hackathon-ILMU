@@ -118,6 +118,42 @@ type BackendVersion = {
     created_at: string;
 };
 
+type BackendAgreementSummary = {
+    id: string;
+    job_title?: string | null;
+    hiring_party?: string | null;
+    status: Agreement['status'];
+    updated_at: string;
+};
+
+type BackendConfirmationLink = {
+    confirm_url: string;
+    expires_at: string;
+    confirmation_method: 'platform_link';
+};
+
+type BackendPublicAgreement = Partial<Record<
+    | 'job_title'
+    | 'job_description'
+    | 'hiring_party'
+    | 'work_date'
+    | 'start_time'
+    | 'end_time'
+    | 'work_location'
+    | 'responsibilities'
+    | 'payment_amount'
+    | 'payment_unit'
+    | 'payment_method'
+    | 'payment_deadline',
+    string | null
+>> & {
+    version_number: number;
+};
+
+type BackendConfirmationResult = {
+    result: 'confirmed' | 'correction_requested';
+};
+
 const id = () => crypto.randomUUID();
 
 const now = () => new Date().toISOString();
@@ -240,7 +276,17 @@ export const api = {
     },
 
     async list(): Promise<Agreement[]> {
-        return demo ? clone(records) : request('/agreements');
+        if (demo) {
+            return clone(records);
+        }
+
+        const summaries = await request<BackendAgreementSummary[]>(
+            '/agreements'
+        );
+
+        return Promise.all(
+            summaries.map(item => this.detail(item.id))
+        );
     },
 
 
@@ -322,23 +368,48 @@ export const api = {
 
     async link(i: string): Promise<{
         token: string;
+        confirm_url?: string;
+        expires_at?: string;
     }> {
-        if (!demo)
-            return request(`/agreements/${i}/confirmation`, 'POST');
+        if (!demo) {
+            const result = await request<BackendConfirmationLink>(
+                `/agreements/${i}/confirmation`,
+                'POST'
+            );
+
+            const url = new URL(result.confirm_url);
+            const token = url.pathname.split('/').filter(Boolean).at(-1);
+
+            if (!token) {
+                throw new Error('Invalid confirmation link.');
+            }
+
+            return {
+                token,
+                confirm_url: result.confirm_url,
+                expires_at: result.expires_at
+            };
+        }
+
         const a = get(i);
+
         if (![
             'draft',
-            'revision_pending',
-            'awaiting_confirmation'
-        ].includes(a.status))
-            throw Error('This version is already confirmed.');
+            'revision_pending'
+        ].includes(a.status)) {
+            throw Error('This agreement cannot be confirmed again.');
+        }
+
         const token = id();
+
         links[token] = {
             id: i,
             version: a.versions.at(-1)!.id,
-            expires: Date.now() + 3600000
+            expires: Date.now() + 7 * 24 * 60 * 60 * 1000
         };
+
         a.status = 'awaiting_confirmation';
+
         return {
             token
         };
@@ -347,39 +418,96 @@ export const api = {
     async publicGet(token: string): Promise<{
         version: Agreement['versions'][number];
     }> {
-        if (!demo)
-            return request(`/confirm/${token}`);
+        if (!demo) {
+            const result = await request<BackendPublicAgreement>(
+                `/confirm/${encodeURIComponent(token)}`
+            );
+
+            const {
+                version_number,
+                ...fields
+            } = result;
+
+            return {
+                version: {
+                    id: '',
+                    version_number,
+                    terms: toFrontendTerms(fields),
+                    created_at: ''
+                }
+            };
+        }
+
         const l = links[token];
-        if (!l || l.expires < Date.now())
+
+        if (!l || l.expires < Date.now()) {
             throw Error('Invalid or expired demo link.');
+        }
+
         const a = get(l.id);
-        if (a.versions.at(-1)!.id !== l.version)
+
+        if (a.versions.at(-1)!.id !== l.version) {
             throw Error('Outdated link');
+        }
+
         return {
             version: clone(a.versions.at(-1)!)
         };
     },
 
-    async confirm(token: string, decision: string, comment: string) {
-        if (!demo)
-            return request(`/confirm/${token}`, 'POST', {
-                decision,
-                comment
-            });
+    async confirm(
+        token: string,
+        decision: string,
+        comment: string
+    ) {
+        if (
+            decision !== 'acknowledge' &&
+            decision !== 'request_correction'
+        ) {
+            throw new Error('Invalid confirmation action.');
+        }
+
+        if (comment.length > 1000) {
+            throw new Error('Note must not exceed 1000 characters.');
+        }
+
+        if (!demo) {
+            return request<BackendConfirmationResult>(
+                `/confirm/${encodeURIComponent(token)}`,
+                'POST',
+                {
+                    action: decision,
+                    note: comment.trim() || undefined
+                }
+            );
+        }
+
         await this.publicGet(token);
+
         const l = links[token];
         const a = get(l.id);
-        a.status = decision === 'acknowledge' ? 'confirmation_recorded' : 'revision_pending';
+
+        a.status = decision === 'acknowledge'
+            ? 'confirmation_recorded'
+            : 'revision_pending';
+
         if (decision === 'acknowledge') {
             a.latest_confirmed_version_id = l.version;
+
             a.confirmation = {
                 method: 'demo platform',
                 confirmed_at: now(),
                 version_id: l.version
             };
         }
+
         delete links[token];
-        return {};
+
+        return {
+            result: decision === 'acknowledge'
+                ? 'confirmed'
+                : 'correction_requested'
+        };
     },
 
     async compare(i: string, text: string): Promise<Comparison> {
