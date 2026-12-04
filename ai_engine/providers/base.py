@@ -3,6 +3,7 @@
 from abc import ABC, abstractmethod
 
 from ai_engine.exceptions import ProviderRequestError
+from ai_engine.message_schemas import MessageGenerationRequest
 from ai_engine.schemas import JobFields
 
 
@@ -19,3 +20,8 @@ class AIProvider(ABC):
         """Return only proposed changed fields, resolved against confirmed terms."""
         del confirmed, text, today
         raise ProviderRequestError("This provider does not support change extraction.")
+
+    def generate_message(self, request: MessageGenerationRequest) -> str:
+        """Generate a validated editable worker-facing message suggestion."""
+        del request
+        raise ProviderRequestError("This provider does not support message generation.")

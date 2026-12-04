@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from ai_engine.change_extraction import validate_change_request
 from ai_engine.exceptions import InvalidInputError
+from ai_engine.message_schemas import MessageGenerationRequest
 from ai_engine.providers.base import AIProvider
 from ai_engine.schemas import JobFields, PaymentMethod, PaymentUnit
 
@@ -48,3 +49,25 @@ class MockAIProvider(AIProvider):
         """Validate inputs and return no changes; the mock does no interpretation."""
         validate_change_request(confirmed, text, today)
         return JobFields(currency=confirmed.currency)
+
+    def generate_message(self, request: MessageGenerationRequest) -> str:
+        """Return a deterministic, input-aware offline message suggestion."""
+        request = MessageGenerationRequest.model_validate(request)
+        if request.kind == "clarification":
+            labels = ", ".join(request.missing_fields)
+            if request.language == "en":
+                return f"Hello, could you please confirm: {labels}? Thank you."
+            if request.language == "manglish":
+                return f"Hi bos, boleh confirm {labels} ya? Thanks."
+            return f"Hai bos, boleh sahkan {labels} ya? Terima kasih."
+        if request.kind == "change_clarification":
+            if request.language == "en":
+                return "Could we clarify the proposed changes before treating them as agreed?"
+            if request.language == "manglish":
+                return "Hi bos, boleh clarify proposed changes ni dulu sebelum kita confirm?"
+            return "Bos, boleh kita jelaskan perubahan yang dicadangkan ini sebelum mengesahkannya?"
+        if request.language == "en":
+            return f"Hello, could we discuss this request: {request.intention}? Thank you."
+        if request.language == "manglish":
+            return f"Hi bos, boleh kita discuss permintaan ni: {request.intention}? Thanks."
+        return f"Bos, boleh kita bincangkan permintaan ini: {request.intention}? Terima kasih."

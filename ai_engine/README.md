@@ -43,10 +43,10 @@ The backend's current `POST /agreements/{id}/changes/analyse` flow extracts a pa
 from ai_engine import extract_proposed_changes
 
 proposed = extract_proposed_changes(
-    confirmed_fields,          # backend or AI Pydantic JobFields, or a matching mapping
+    confirmed_fields,  # backend or AI Pydantic JobFields, or a matching mapping
     masked_employer_message,
     today="2026-12-01",
-    require_real=True,         # fail if AI_ENGINE_PROVIDER is mock
+    require_real=True,  # fail if AI_ENGINE_PROVIDER is mock
 )
 changes = detect_changes(confirmed_fields, proposed)
 ```
@@ -68,6 +68,59 @@ The current backend comparator ignores `uncertain_fields`, and its response has 
 
 `MockAIProvider.extract_proposed_changes()` validates inputs and returns no interpreted changes. It is only a deterministic stub and must not be presented as real change understanding.
 
+## Clarification and negotiation messages
+
+Public synchronous APIs:
+
+```python
+from ai_engine import generate_clarification, generate_negotiation_message
+
+# missing_fields must come from the backend's compute_missing_fields().
+message = generate_clarification(fields, missing_fields, language="ms", require_real=True)
+
+# The worker supplies the goal; no counteroffer is fabricated when no amount is given.
+message = generate_negotiation_message(
+    confirmed_fields,
+    "Keep the original RM150 payment",
+    language="en",
+    require_real=True,
+)
+```
+
+`generate_clarification(fields, missing_fields, language="ms", *, require_real=False) -> str` accepts the AI or backend Pydantic `JobFields` (or a mapping), a backend-computed sequence of missing field names, and `ms`, `en`, or `manglish`. Empty/unknown missing fields and unsupported languages raise `InvalidInputError`. It never runs missing-field validation itself.
+
+`generate_negotiation_message(fields, intention, language="ms", *, proposed_terms=None, require_real=False) -> str` requires a nonblank worker-specified goal. Optional `proposed_terms` creates a change-clarification request with confirmed and proposed values represented separately. Both APIs return a validated non-empty string no longer than 1,200 characters. Provider/schema failures raise the existing controlled `ProviderError` subclasses. `require_real=True` prevents use of the development mock.
+
+Providers expose `AIProvider.generate_message(request: MessageGenerationRequest) -> str`. The request carries a purpose (`clarification`, `change_clarification`, or `negotiation`), language, relevant job terms, backend-supplied missing names, worker intention, and optional proposed fields. Identity and source-quote fields are removed before provider submission. ILMU uses the existing HTTP client, JSON mode, privacy header, timeout, retries and response validation; no second transport is created. The deterministic mock provides shape-compatible examples only and is not semantically evaluated as an AI model.
+
+### Backend contract and integration handoff
+
+The latest inspected `origin/develop` and `origin/backend` both point to `92f087c`. Its `ClarificationRequest` accepts only `language: Literal["ms", "en"] = "ms"`; the endpoint response remains `{job_id, language, message, missing_fields}`. `backend/app/services/clarification.py` currently owns `build_clarification(fields, language)` and calls `compute_missing_fields()` itself. There is no negotiation route or backend request contract. Therefore this AI extension does not change or claim to replace the current API.
+
+Minimal backend-owned route change after installing the package:
+
+```python
+from app.core.config import get_settings
+from ai_engine import generate_clarification
+from ai_engine.exceptions import ProviderError
+
+missing_fields = compute_missing_fields(fields)
+if get_settings().use_mock_ai:
+    message = build_clarification(fields, body.language)  # existing explicit dev path
+else:
+    try:
+        message = generate_clarification(fields, missing_fields, body.language, require_real=True)
+    except ProviderError:
+        logger.warning("clarification_provider_error")  # no conversation or credential data
+        raise HTTPException(
+            status_code=503, detail="AI service is unavailable. Please try again."
+        ) from None
+```
+
+Add `get_settings` to the existing config import; `HTTPException` and `logger` are already present in `backend/app/api/jobs.py`. Keep the response shape unchanged. This handoff preserves the current template in explicit mock mode and returns 503 on real-provider failure rather than silently substituting a template. If product chooses fallback instead, the backend must explicitly configure and communicate it. Negotiation needs a separately agreed backend request/response contract before it can be exposed; this package function only returns a suggested message and never sends it or changes agreement state.
+
+The current backend `ai_adapter.extract()` only adapts job extraction and has no message-generation adapter. It also creates a provider with `get_provider()` without `require_real=True`; its own `USE_MOCK_AI=false` setting alone does not prevent `AI_ENGINE_PROVIDER=mock`. Any real-inference backend path must pass the explicit real requirement or validate that setting combination at startup.
+
 ## Synthetic evaluation set
 
 `ai_engine/evaluations/agreement_change_cases.json` contains 34 synthetic labelled cases spanning Malay, English and mixed-language absolute/relative changes, multiple fields, omissions, no-change messages, ambiguity, conflicts, removals and prompt-injection text. The expected values are development labels, not measured model accuracy.
@@ -81,6 +134,16 @@ python -m ai_engine.evaluate_changes --live --limit 5
 ```
 
 The CLI requires `--live`, caps selection to the dataset size and reports only case IDs and match counts. It compares exact outputs to synthetic labels; this small set is not a validated benchmark.
+
+`ai_engine/evaluations/message_generation_cases.json` contains 20 synthetic multilingual clarification and negotiation cases with explicit semantic criteria. Run a small opt-in live sample after setting the ILMU runtime credentials:
+
+```powershell
+$env:AI_ENGINE_PROVIDER = "ilmu"
+$env:AI_ENGINE_ILMU_API_KEY = "<runtime inference key>"
+python -m ai_engine.evaluate_messages --live --limit 5
+```
+
+The message evaluator prints the generated text and its review criteria; its basic guardrail flag only checks structure and a small set of prohibited phrases. Human review is required for tone, factual fidelity, language quality, and all remaining semantic criteria. No live request is run by pytest.
 
 ## Opt-in live smoke test
 

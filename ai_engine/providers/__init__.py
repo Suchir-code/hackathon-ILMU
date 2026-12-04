@@ -7,9 +7,7 @@ from ai_engine.providers.ilmu import IlmuProvider
 from ai_engine.providers.mock import MockAIProvider
 
 
-def get_provider(
-    settings: AISettings | None = None, *, require_real: bool = False
-) -> AIProvider:
+def get_provider(settings: AISettings | None = None, *, require_real: bool = False) -> AIProvider:
     """Return the configured provider through the backend's public entry point.
 
     ``require_real`` lets integrations that explicitly disable mock mode fail
@@ -25,5 +23,6 @@ def get_provider(
             "Real AI inference was requested, but AI_ENGINE_PROVIDER is 'mock'."
         )
     return create_provider(selected)
+
 
 __all__ = ["AIProvider", "IlmuProvider", "MockAIProvider", "get_provider"]

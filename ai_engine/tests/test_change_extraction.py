@@ -95,9 +95,7 @@ def test_contextual_provider_resolves_mixed_manglish_pay_and_hours():
     provider = provider_for(
         message,
         [
-            operation(
-                "working_duration", "increase", "lagi 3 jam", amount="3", unit="hours"
-            ),
+            operation("working_duration", "increase", "lagi 3 jam", amount="3", unit="hours"),
             operation("payment_amount", "decrease", "kurang RM30", amount="30"),
         ],
     )
@@ -335,9 +333,7 @@ def test_contradictory_or_invalid_model_output_is_rejected():
     with pytest.raises(ValueError, match="positive amount"):
         ProposedChangeExtraction.model_validate(
             {
-                "changes": [
-                    operation("payment_amount", "decrease", "less", amount="-2")
-                ],
+                "changes": [operation("payment_amount", "decrease", "less", amount="-2")],
                 "ambiguous_fields": [],
             }
         )
@@ -349,9 +345,7 @@ def test_evidence_must_be_present_in_source_message():
             confirmed_fields(),
             ProposedChangeExtraction.model_validate(
                 {
-                    "changes": [
-                        operation("payment_amount", "set", "made up quote", value="120")
-                    ],
+                    "changes": [operation("payment_amount", "set", "made up quote", value="120")],
                     "ambiguous_fields": [],
                 }
             ),
@@ -454,9 +448,7 @@ def test_omitted_currency_is_preserved_from_confirmed_agreement():
 
 
 def test_mock_provider_is_explicitly_a_no_interpretation_stub():
-    result = MockAIProvider().extract_proposed_changes(
-        confirmed_fields(), "Upah kurang RM30"
-    )
+    result = MockAIProvider().extract_proposed_changes(confirmed_fields(), "Upah kurang RM30")
     assert result.currency == confirmed_fields().currency
     assert result.payment_amount is None
     assert result.work_date is None

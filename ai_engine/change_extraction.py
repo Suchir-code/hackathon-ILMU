@@ -5,9 +5,9 @@ deterministic comparator. Omitted and ambiguous fields remain unset.
 """
 
 import re
+from collections.abc import Mapping
 from datetime import date, time
 from decimal import Decimal, InvalidOperation
-from typing import Mapping
 
 from pydantic import BaseModel
 
@@ -52,8 +52,7 @@ def apply_proposed_changes(
     )
     related_ambiguities = set(extraction.ambiguous_fields) & {"payment_unit", "currency"}
     payment_context_changed = (
-        proposed_payment_unit != confirmed.payment_unit
-        or proposed_currency != confirmed.currency
+        proposed_payment_unit != confirmed.payment_unit or proposed_currency != confirmed.currency
     )
     skip_payment_context = set()
     if has_relative_payment and (payment_context_changed or related_ambiguities):

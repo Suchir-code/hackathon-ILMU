@@ -1,11 +1,12 @@
 """AI foundation package for Dah Janji."""
 
-from typing import Mapping
+from collections.abc import Mapping
 
 from pydantic import BaseModel
 
 from ai_engine.change_extraction import validate_change_request
 from ai_engine.factory import create_provider
+from ai_engine.message_generation import generate_clarification, generate_negotiation_message
 from ai_engine.providers import get_provider
 from ai_engine.providers.mock import MockAIProvider
 from ai_engine.schemas import JobFields
@@ -34,5 +35,7 @@ __all__ = [
     "MockAIProvider",
     "create_provider",
     "extract_proposed_changes",
+    "generate_clarification",
+    "generate_negotiation_message",
     "get_provider",
 ]
