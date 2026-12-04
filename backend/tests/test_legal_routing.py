@@ -183,9 +183,9 @@ def test_only_verified_items_returned(fixture_rights):
     assert result.rights[0].law == "Gig Workers Act (test)"
 
 
-def test_production_yaml_yields_no_rights_but_keeps_routing(production_rights):
-    # The real config has all items verified: false, so rights must be empty
-    # while routing, reason, and disclaimer are still returned.
+def test_production_yaml_returns_verified_rights(production_rights):
+    # The production YAML is now verified: every route returns non-empty
+    # rights, each item fully cited, alongside routing/reason/disclaimer.
     for profile in [
         {"is_citizen_pr": True, "worker_type": "per_job", "via_platform": True},
         {
@@ -197,7 +197,13 @@ def test_production_yaml_yields_no_rights_but_keeps_routing(production_rights):
     ]:
         result = route_worker(**profile)
         assert result.routing in ("gig_workers_act", "employment_act", "general")
-        assert result.rights == []
+        assert result.rights, f"no rights returned for {profile}"
+        for item in result.rights:
+            assert item.law
+            assert item.title
+            assert item.summary
+            assert item.source_name
+            assert item.source_url.startswith("https://")
         assert result.disclaimer == DISCLAIMER
         assert result.reason
 

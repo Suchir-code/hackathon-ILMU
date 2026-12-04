@@ -1,60 +1,62 @@
 # Legal routing source of truth for the rights endpoint.
 #
 # Each key ("gig_workers_act", "employment_act", "general") maps to a LIST of
-# rights items. The API only returns items whose verified flag is true, so all
-# entries below are hidden until a teammate verifies each law against its
-# official source.
+# rights items. The API only returns items whose verified flag is true.
+# Verified 4 December 2026 against the official sources linked in each item,
+# cross-checked by two independent reviews. Wording is deliberately
+# conservative: it never states a right more broadly than the source does.
+# Act 872 applies throughout Malaysia, including Sabah and Sarawak (KESUMA FAQ, section C).
 
 gig_workers_act:
   - law: "Gig Workers Act 2025 (Act 872)"
-    title: "WhatsApp or verbal agreements count"
-    summary: "A service agreement can be oral or written. You have the right to be told the terms, the service, the rate and how you will be paid before you agree, including any tips, rewards or other benefits."
+    title: "Oral and written service agreements can count"
+    summary: "A service agreement can be oral or written, and express or implied. You have the right to be told the agreed terms and service, and the agreed rate, payment method and any tips, rewards or other benefits. The Act covers Malaysian citizens and permanent residents."
     source_name: "KESUMA / JTK briefing on Act 872"
     source_url: "https://www.mohr.gov.my/aktapekerjagig2025/assets/documents/JTKSM.pdf"
-    verified: false
+    verified: true
   - law: "Gig Workers Act 2025 (Act 872)"
-    title: "Paid within 7 days if no payment date was agreed"
-    summary: "If your agreement does not set a payment period, you must be paid within 7 days after you complete the task. Late payment is an offence."
+    title: "Paid within 7 days if no payment terms were agreed"
+    summary: "If your service agreement does not set any terms about payment, you must be paid within 7 days after you complete the service. Paying late is an offence under section 11 of the Act."
     source_name: "KESUMA / JTK briefing on Act 872"
     source_url: "https://www.mohr.gov.my/aktapekerjagig2025/assets/documents/JTKSM.pdf"
-    verified: false
+    verified: true
   - law: "Gig Workers Act 2025 (Act 872)"
-    title: "Changes need your agreement"
-    summary: "You must be told about and consulted on any change to the terms, and a change only takes effect if you agree. You cannot be terminated without a reasonable cause stated in the agreement."
-    source_name: "KESUMA / JTK briefing on Act 872"
-    source_url: "https://www.mohr.gov.my/aktapekerjagig2025/assets/documents/JTKSM.pdf"
-    verified: false
+    title: "Changes require consultation, and termination needs a reason"
+    summary: "If the terms of your service agreement change, you have the right to be consulted and informed. Your service also cannot be terminated without a just cause or reason."
+    source_name: "KESUMA FAQ on Act 872 (question 29)"
+    source_url: "https://www.mohr.gov.my/aktapekerjagig2025/assets/documents/faq.pdf"
+    verified: true
   - law: "Gig Workers Act 2025 (Act 872)"
-    title: "How to raise a complaint"
-    summary: "Start with the platform's or hirer's internal complaint process. If it is not resolved, it can go to dispute resolution and then the Gig Workers Tribunal. JTK enforces your income rights. You can file online at e-Aduan Gig."
-    source_name: "KESUMA e-Aduan Gig"
-    source_url: "https://eaduan-gig.mohr.gov.my/"
-    verified: false
+    title: "How gig-worker disputes are handled"
+    summary: "Disputes usually start with the internal complaint process in your service agreement. If that does not resolve it, the dispute can go to conciliation and then to the Gig Workers Tribunal. Some disputes, such as account deactivation, follow their own route. You can also complain about payment, account suspension or breach of agreement through KESUMA's eAduan system, or at any KESUMA department office."
+    source_name: "KESUMA media release on Act 872 coming into force (31 March 2026)"
+    source_url: "https://www.mohr.gov.my/pdf/2026/KSM.%20100-2-1-1%20JLD%205_72_31032026.pdf"
+    verified: true
 
 employment_act:
   - law: "Employment Act 1955 (Act 265)"
-    title: "Wages due within 7 days after the wage period"
-    summary: "Your employer must pay your wages no later than the 7th day after each wage period ends. Late payment is an offence under section 19."
+    title: "Wages are generally due within 7 days after the wage period"
+    summary: "If you are covered by the Employment Act 1955, your employer must generally pay your wages no later than the 7th day after each wage period ends (section 19)."
     source_name: "Employment Act 1955, section 19 (JTK, text as at 1 Jan 2023)"
     source_url: "https://jtksm.mohr.gov.my/sites/default/files/2023-11/Akta%20Kerja%201955%20(Akta%20265).pdf"
-    verified: false
+    verified: true
   - law: "Employment (Part-Time Employees) Regulations 2010"
-    title: "Part-time employees have paid holidays and leave"
-    summary: "If you work 30–70% of a full-timer's normal hours, you are a part-time employee with rights to paid public holidays, annual leave and sick leave."
-    source_name: "Employment (Part-Time Employees) Regulations 2010 (JTK)"
+    title: "Eligible part-time employees have paid holidays and leave"
+    summary: "Under the Employment Act 1955, a part-time employee works more than 30% but not more than 70% of a comparable full-timer's normal weekly hours. Eligible part-time employees are entitled to paid public holidays, annual leave and sick leave. The number of leave days depends on how long you have worked there."
+    source_name: "Employment Act 1955 s.2 and Employment (Part-Time Employees) Regulations 2010 (JTK)"
     source_url: "https://jtksm.mohr.gov.my/sites/default/files/2023-03/10.%20Employment%20-%20Part-time%20Employees%20-%20Regulations%202010%20%20%281%29.pdf"
-    verified: false
+    verified: true
   - law: "Employment Act 1955 (Act 265)"
-    title: "Where to complain about unpaid or late wages"
-    summary: "You can complain to the Labour Department (JTK) at your nearest office or through its complaints page, and file a labour case at the Labour Court under section 69 to claim unpaid wages."
+    title: "Where employees can complain about unpaid or late wages"
+    summary: "If you are an employee covered by the Employment Act 1955, you can report late or unpaid wages to the Labour Department (JTK). The Director General can inquire into the complaint under section 69. Gig-worker disputes follow a separate process under the Gig Workers Act 2025."
     source_name: "Jabatan Tenaga Kerja Semenanjung Malaysia: Complaints"
     source_url: "https://jtksm.mohr.gov.my/en/services/complaints"
-    verified: false
+    verified: true
 
 general:
-  - law: "General information"
-    title: "Keep a clear record of what was agreed"
-    summary: "Even if no specific labour law covers your situation, a clear written record of the job, pay and payment date (like a confirmed Dah Janji agreement) helps if there is a dispute later."
+  - law: "Practical guidance (not a legal right)"
+    title: "Keep a written record of what was agreed"
+    summary: "Keep a written record of the work agreed, the payment amount, the payment date and any relevant messages or receipts. It can help you show what both sides agreed if there is a dispute later. This is practical guidance, not a legal entitlement."
     source_name: "Dah Janji"
     source_url: "https://www.mohr.gov.my/aktapekerjagig2025/"
-    verified: false
+    verified: true

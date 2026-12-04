@@ -155,19 +155,29 @@ def test_rights_general_fallback(monkeypatch):
     assert body["rights"][0]["law"] == "General information (test)"
 
 
-def test_rights_unverified_production_yaml_returns_empty_rights(monkeypatch):
-    # Default (production) YAML has all verified: false -> rights must be [].
+def test_rights_verified_production_yaml_returns_content(monkeypatch):
+    # The production YAML is now verified: rights must be non-empty for each
+    # route, with every item carrying a complete source citation.
     monkeypatch.setattr(legal_routing, "LEGAL_RIGHTS_PATH", PRODUCTION_PATH)
     legal_routing._load_rights_config.cache_clear()
-    r = client.get(
-        "/api/v1/rights",
-        params={"is_citizen_pr": "true", "worker_type": "per_job", "via_platform": "true"},
-    )
-    assert r.status_code == 200
-    body = r.json()
-    assert body["routing"] == "gig_workers_act"
-    assert body["rights"] == []
-    assert body["disclaimer"] == "General information, not legal advice."
+    profiles = [
+        {"is_citizen_pr": "true", "worker_type": "per_job", "via_platform": "true"},
+        {"worker_type": "part_time_employee", "work_region": "peninsular_labuan"},
+        {},
+    ]
+    for params in profiles:
+        r = client.get("/api/v1/rights", params=params)
+        assert r.status_code == 200
+        body = r.json()
+        assert body["routing"] in ("gig_workers_act", "employment_act", "general")
+        assert body["rights"], f"no rights returned for {params}"
+        for item in body["rights"]:
+            assert item["law"]
+            assert item["title"]
+            assert item["summary"]
+            assert item["source_name"]
+            assert item["source_url"].startswith("https://")
+        assert body["disclaimer"] == "General information, not legal advice."
 
 
 def test_rights_invalid_worker_type_rejected():
