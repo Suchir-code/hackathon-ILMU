@@ -90,6 +90,7 @@ type BackendRisk = {
     }[];
 };
 
+
 type BackendJob = {
     job_id: string;
     fields: BackendFields;
@@ -98,7 +99,27 @@ type BackendJob = {
     warnings?: string[];
 };
 
+type BackendAgreement = {
+    agreement_id: string;
+    version: number;
+    status: Agreement['status'];
+    fields: BackendFields;
+    missing_fields: string[];
+    risk_assessment?: BackendRisk | null;
+    confirm_url?: string | null;
+    created_at: string;
+    confirmed_at?: string | null;
+};
+
+type BackendVersion = {
+    id: string;
+    version_number: number;
+    is_locked: boolean;
+    created_at: string;
+};
+
 const id = () => crypto.randomUUID();
+
 const now = () => new Date().toISOString();
 let records: Agreement[] = [];
 let links: Record<string, {
@@ -195,13 +216,24 @@ export const api = {
     async clarify(j: Job, language: string, mode: string, instructions: string): Promise<{
         message: string;
     }> {
-        if (!demo)
-            return request(`/jobs/${j.id}/clarification`, 'POST', {
-                language,
-                mode,
-                instructions,
-                terms: j.terms
-            });
+        if (!demo) {
+            if (mode === 'negotiation') {
+                return {
+                    message: language === 'ms'
+                        ? `Salam, boleh kita bincang semula terma kerja berikut? ${instructions} Terima kasih.`
+                        : `Hello, could we discuss the following job terms? ${instructions} Thank you.`
+                };
+            }
+
+            return request<{ message: string }>(
+                `/jobs/${j.id}/clarification`,
+                'POST',
+                {
+                    language: language === 'ms' ? 'ms' : 'en'
+                }
+            );
+        }
+
         return {
             message: mode === 'negotiation' ? (language === 'ms' ? `Baik bos, boleh kita bincang semula? ${instructions} Terima kasih.` : `Could we discuss these terms? ${instructions} Thank you.`) : (language === 'ms' ? 'Baik bos, boleh sahkan waktu kerja dan tarikh bayaran? Terima kasih.' : 'Could you confirm the working hours and payment date? Thank you.')
         };
@@ -211,17 +243,69 @@ export const api = {
         return demo ? clone(records) : request('/agreements');
     },
 
+
     async detail(i: string): Promise<Agreement> {
-        return demo ? clone(get(i)) : request(`/agreements/${i}`);
+        if (demo) {
+            return clone(get(i));
+        }
+
+        const [card, versions] = await Promise.all([
+            request<BackendAgreement>(`/agreements/${i}`),
+            request<BackendVersion[]>(`/agreements/${i}/versions`)
+        ]);
+
+        const current = versions.find(
+            v => v.version_number === card.version
+        );
+
+        if (!current) {
+            throw new Error('Current agreement version not found.');
+        }
+
+        const confirmed = [...versions]
+            .filter(v => v.is_locked)
+            .sort((a, b) =>
+                b.version_number - a.version_number
+            )[0];
+
+        return {
+            id: card.agreement_id,
+            status: card.status,
+            versions: [
+                {
+                    id: current.id,
+                    version_number: current.version_number,
+                    terms: toFrontendTerms(card.fields),
+                    created_at: current.created_at
+                }
+            ],
+            latest_confirmed_version_id: confirmed?.id ?? null,
+            received_amount: '0.00'
+        };
     },
 
     async create(j: Job): Promise<Agreement> {
-        if (!demo)
-            return request('/agreements', 'POST', {
-                submission_id: j.id,
-                terms: j.terms,
-                reviewed: true
-            });
+        if (!demo) {
+            const fields = toBackendFields(j);
+
+            if (fields.payment_amount) {
+                fields.payment_amount = money(
+                    cents(fields.payment_amount)
+                );
+            }
+
+            const result = await request<BackendAgreement>(
+                '/agreements',
+                'POST',
+                {
+                    job_id: j.id,
+                    fields
+                }
+            );
+
+            return this.detail(result.agreement_id);
+        }
+
         const a: Agreement = {
             id: id(),
             status: 'draft',
@@ -231,6 +315,7 @@ export const api = {
             latest_confirmed_version_id: null,
             received_amount: '0.00'
         };
+
         records.push(a);
         return clone(a);
     },
