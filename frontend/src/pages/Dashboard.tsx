@@ -57,9 +57,31 @@ export function Dashboard() {
         </Card>
       </div>
 
-      <h2>
-        {t('Persetujuan saya', 'My agreements')}
-      </h2>
+      <div
+          style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '12px'
+          }}
+      >
+          <h2>
+              {t('Persetujuan saya', 'My agreements')}
+          </h2>
+
+          <button
+              className="secondary"
+              disabled={a.busy}
+              onClick={() =>
+                  a.run(async () => {
+                      S(await api.list());
+                  })
+              }
+          >
+              {t('Muat semula', 'Refresh')}
+          </button>
+      </div>
 
       <Feedback a={a} />
 
