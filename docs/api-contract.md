@@ -167,24 +167,33 @@ Before text is stored or sent to the AI, the backend masks Malaysian IC numbers 
 
 ## Part C — Legal rights routing
 
-`GET /api/v1/rights?is_citizen_pr=&worker_type=`
+`GET /api/v1/rights?is_citizen_pr=&worker_type=&via_platform=&service_category=&work_region=`
 
 - `is_citizen_pr`: `true` / `false` / omitted
 - `worker_type`: `per_job` / `part_time_employee` / omitted
+- `via_platform`: `true` / `false` / omitted
+- `service_category`: one of the Act 872 Schedule categories / omitted
+- `work_region`: `peninsular_labuan` / `sabah` / `sarawak` / omitted
 
-Routing is rule-based (no AI):
+**When authenticated** (Bearer token) and a param is omitted, the saved profile value (from `PATCH /api/v1/me`) is used; explicit params always override. Without auth the endpoint stays public and omitted params count as unanswered.
+
+Routing is rule-based (no AI). Scope rules: Act 872 (Gig Workers Act 2025) covers platform work, or non-platform work only in its Schedule; the Employment Act 1955 covers Peninsular Malaysia and Labuan only:
 
 | Condition | Routing result |
 |---|---|
-| `worker_type = part_time_employee` (any nationality) | `employment_act` |
-| `is_citizen_pr = true` **and** `worker_type = per_job` | `gig_workers_act` |
-| anything else (including unknown inputs) | `general` |
+| `part_time_employee` **and** `work_region = peninsular_labuan` | `employment_act` |
+| `part_time_employee` **and** `work_region` in `sabah`/`sarawak`/unknown | `general` |
+| `per_job` + citizen/PR + (`via_platform = true` **or** `service_category` in the Schedule) | `gig_workers_act` |
+| everything else, including unknown/null answers | `general` |
+
+Act 872 Schedule categories: `acting`, `film_production`, `music`, `aesthetic`, `translation`, `journalism`, `prenatal_postnatal_care`, `elderly_palliative_rehab_care`, `photography_videography`, `other`.
 
 Response:
 
 ```json
 {
   "routing": "gig_workers_act",
+  "reason": "Platform work by a citizen or PR falls under the Gig Workers Act.",
   "rights": [
     {
       "law": "Gig Workers Act",
@@ -199,13 +208,19 @@ Response:
 }
 ```
 
-The rights content lives in `backend/app/core/legal_rights.yaml`, where each routing key maps to a list of items. **Only items with `verified: true` are returned** — so `rights` is an empty list `[]` for now, since every item is a placeholder pending verification against its official source. The routing result and the disclaimer are always included.
+The rights content lives in `backend/app/core/legal_rights.yaml`, where each routing key maps to a list of items. **Only items with `verified: true` are returned** — so `rights` is an empty list `[]` for now, since every item is a placeholder pending verification against its official source. The routing result, the reason, and the disclaimer are always included.
+
+### GET / PATCH /api/v1/me (**auth**)
+
+The profile that drives routing. Fields: `display_name` (≤100), `preferred_language` (`ms`|`en`), `is_citizen_pr`, `worker_type` (`per_job`|`part_time_employee`), `via_platform`, `service_category` (Schedule categories above), `work_region`, `whatsapp_phone`. Only these fields — PATCH ignores anything else, and no email or ids are ever returned.
+
+`whatsapp_phone` accepts `+60...`, `60...` or `01...` forms and is normalised to digits-only with the 60 country code (e.g. `+60 12-345 6789` → `60123456789`); it links WhatsApp messages to the account.
 
 ---
 
 ## Part D — Job analysis (SRS 9.1)
 
-**Auth required** for both endpoints (`Authorization: Bearer <supabase-access-token>`).
+**Auth required** for these endpoints (`Authorization: Bearer <supabase-access-token>`).
 
 ### POST /api/v1/jobs/analyse
 
@@ -235,6 +250,16 @@ Response (`200`):
 ```
 
 Risk rules (rule-based, no AI): upfront payment / deposit / "yuran pendaftaran" requests, OTP or bank login requests, suspicious links (shortened URLs), unrealistic pay claims, requests for IC photos. Each hit produces one indicator with a human explanation and the masked evidence snippet.
+
+### POST /api/v1/jobs/upload (FR-007, FR-010)
+
+Multipart file upload (`multipart/form-data`, field name `file`). Images: PNG, JPEG, WebP (max 5 MB). Audio: OGG, MP3, M4A, WAV (max 10 MB). Other types → `415`; too large → `413`.
+
+The file is converted to text by the OCR/STT adapters, then runs **exactly the same pipeline** as `/jobs/analyse` (mask → extract → missing fields → risk → save, with `source_type` `"image"` or `"audio"`). The **raw file is never stored** — only the masked, converted text.
+
+When the OCR/STT provider is not configured or fails: `503 {"detail": "Could not read the file. Please paste the text instead."}` and nothing is saved.
+
+Response: the analyse response plus `warnings` from the adapter (e.g. "Voice was transcribed automatically and may contain errors").
 
 ### GET /api/v1/jobs/{job_id}
 
@@ -427,12 +452,80 @@ The change list, newest first: `{id, changed_fields, review_status, proposed_ver
 
 ---
 
+## Part H — Payments (SRS 9.4, FR-039 to FR-042, E2E-017)
+
+**Auth required** everywhere; ownership checked (404 for others' agreements).
+
+### GET /api/v1/agreements/{id}/payments
+
+Returns the payment record, creating it on first access from the latest confirmed version (or the current version when nothing is confirmed): `expected_amount` = the version's `payment_amount`, plus `payment_unit` so the UI can show "per day/hour". `409 {"detail": "Payment amount is not set for this agreement."}` when no version carries an amount.
+
+```json
+{
+  "agreement_id": "…",
+  "expected_amount": "120.00",
+  "payment_unit": "day",
+  "received_amount": "50.00",
+  "outstanding_amount": "70.00",
+  "payment_deadline": "2026-12-20",
+  "payment_status": "partially_paid",
+  "last_updated_at": "2026-12-03T12:00:00Z"
+}
+```
+
+`payment_status` is always **computed**, never stored as truth: `paid` when received ≥ expected, `partially_paid` when 0 < received < expected, `overdue` when not fully paid and the deadline is before today (Asia/Kuala_Lumpur), else `pending`.
+
+### POST /api/v1/agreements/{id}/payments
+
+The worker manually confirms money received (FR-042) — a screenshot alone never marks payment as received. Body:
+
+```json
+{"amount_received": "50.00", "note": "deposit received"}
+```
+
+`amount_received` must be > 0 with at most 2 decimal places; `note` is optional (≤500 chars). Adds to `received_amount` and recomputes the status. Amounts that would push received above 10× expected are rejected with `422` (almost surely an error). Response: the updated record.
+
+### GET /api/v1/payments/outstanding
+
+The user's agreements with `outstanding_amount > 0`, **overdue first**, then by `payment_deadline` (none last):
+
+```json
+[
+  {
+    "agreement_id": "…",
+    "job_title": "Event crew for a wedding",
+    "expected_amount": "120.00",
+    "received_amount": "0.00",
+    "outstanding_amount": "120.00",
+    "payment_deadline": "2026-12-01",
+    "payment_status": "overdue"
+  }
+]
+```
+
+---
+
+## Part I — WhatsApp ingest (SRS 9.5, FR-043 to FR-046)
+
+`POST /api/v1/webhooks/whatsapp` (**public**; Meta-verifies the token and the integrations package checks the signature). The webhook is mounted automatically when `integrations/` is importable — the backend prepends the repo root to `sys.path` at startup, so it works regardless of the launch directory (a startup log line reports whether `integrations` and `ai_engine` were found).
+
+Flow per message (text, screenshot, or voice note — integrations converts images/audio to text first):
+
+- **Unknown number** (not linked to any account via `whatsapp_phone`): a BM/English reply asking the worker to register on the web app and add their WhatsApp number in their profile. Nothing is analysed.
+- **Known user**: the converted text runs the standard job pipeline (mask → extract → missing fields → risk → save). Text from WhatsApp is stored with `source_type "whatsapp"`; converted images/audio keep `"image"`/`"audio"`. The reply is a short BM/English summary — job title, pay, number of missing details, risk status — plus a link `FRONTEND_BASE_URL/jobs/{job_id}`.
+
+Privacy: phone numbers are never logged in full (only the last 4 digits visible), and message text is never logged at all.
+
+---
+
 ## Available now
 
 - `GET /api/v1/health` → `{"status": "ok"}`
 - `GET /api/v1/ready` → `{"status": "ready"}`, or `503` `{"detail": "Supabase connection unavailable."}` when the database check fails
-- `GET /api/v1/rights` → legal routing (Part C)
+- `GET /api/v1/rights` → legal routing (Part C, public; profile fallback when authed)
+- `GET / PATCH /api/v1/me` → user profile (Part C, **auth required**)
 - `POST /api/v1/jobs/analyse` → analyse a job post (Part D, **auth required**)
+- `POST /api/v1/jobs/upload` → upload a screenshot or voice note (Part D, **auth required**)
 - `POST /api/v1/jobs/{job_id}/clarification` → clarification template (Part D, **auth required**)
 - `GET /api/v1/jobs/{job_id}` → fetch a previous analysis (Part D, **auth required**)
 - `POST /api/v1/agreements` → create an agreement from a job (Part E, **auth required**)
@@ -444,6 +537,11 @@ The change list, newest first: `{id, changed_fields, review_status, proposed_ver
 - `GET /api/v1/confirm/{token}` → public confirm view (Part F, **public**)
 - `POST /api/v1/confirm/{token}` → public acknowledge / request correction (Part F, **public**)
 - `POST /api/v1/agreements/{id}/acknowledgements` → record the worker's own acknowledgement (Part F, **auth required**)
+- `POST /api/v1/agreements/{id}/changes/analyse` → detect changes (Part G, **auth required**)
+- `POST /api/v1/agreements/{id}/revisions` → accept/reject a change (Part G, **auth required**)
+- `GET /api/v1/agreements/{id}/changes` → change list (Part G, **auth required**)
+- `GET /api/v1/agreements/{id}/payments` → payment record (Part H, **auth required**)
+- `POST /api/v1/agreements/{id}/payments` → record money received (Part H, **auth required**)
+- `GET /api/v1/payments/outstanding` → outstanding payments (Part H, **auth required**)
+- `POST /api/v1/webhooks/whatsapp` → WhatsApp ingest (Part I, **public**)
 - `GET /api/v1/mock/job-card` → a sample Job Card so you can build the UI today
-
-Endpoints coming next (3 Dec): `POST /api/v1/inputs` (image/audio/WhatsApp sources), revision-review endpoints for `agreement_changes`.

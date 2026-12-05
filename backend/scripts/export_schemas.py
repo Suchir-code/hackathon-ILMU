@@ -41,6 +41,12 @@ from app.schemas.jobs import (  # noqa: E402
     AnalyseJobResponse,
     ClarificationRequest,
 )
+from app.schemas.payments import (  # noqa: E402
+    OutstandingPayment,
+    PaymentRecord,
+    RecordPaymentRequest,
+)
+from app.schemas.profile import UpdateProfileRequest, UserProfile  # noqa: E402
 
 OUTPUT_DIR = Path(__file__).resolve().parents[2] / "contracts" / "schemas"
 
@@ -61,6 +67,11 @@ TARGETS = [
     (AcknowledgementRequest, "acknowledgement_request.schema.json"),
     (AcknowledgementResponse, "acknowledgement_response.schema.json"),
     (ClarificationRequest, "clarification_request.schema.json"),
+    (PaymentRecord, "payment_record.schema.json"),
+    (RecordPaymentRequest, "payment_record_request.schema.json"),
+    (OutstandingPayment, "payment_outstanding.schema.json"),
+    (UserProfile, "user_profile.schema.json"),
+    (UpdateProfileRequest, "user_profile_update_request.schema.json"),
     (AnalyseChangesRequest, "changes_analyse_request.schema.json"),
     (AnalyseChangesResponse, "changes_analyse_response.schema.json"),
     (RevisionDecisionRequest, "revision_decision_request.schema.json"),

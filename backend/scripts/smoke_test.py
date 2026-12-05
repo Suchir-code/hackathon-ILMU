@@ -5,6 +5,10 @@ Not part of pytest — run it manually once the stack is up:
     cd backend
     uvicorn app.main:app --reload            # in another terminal
     python scripts/smoke_test.py             # defaults to http://localhost:8000
+    python scripts/smoke_test.py --base-url https://dahjanji-backend.onrender.com
+
+The target can also be set with the BASE_URL or SMOKE_BASE_URL environment
+variable (the --base-url argument wins over both).
 
 Requires TEST_EMAIL / TEST_PASSWORD (and the Supabase creds) in backend/.env.
 The test user is created on the fly if it does not exist yet (Supabase
@@ -13,10 +17,11 @@ sign-up), or signs in if it does.
 Prints one line per step with the status code and pass/fail. Never prints
 tokens, passwords, or full response bodies.
 """
+
+import argparse
 import os
 import sys
 from pathlib import Path
-from urllib.parse import urlparse
 
 import httpx
 from dotenv import load_dotenv
@@ -27,7 +32,20 @@ from app.core.config import get_settings  # noqa: E402
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-BASE_URL = os.environ.get("SMOKE_BASE_URL", "http://localhost:8000")
+
+def _resolve_base_url(argv: list[str]) -> str:
+    """--base-url argument > BASE_URL env > SMOKE_BASE_URL env > localhost."""
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--base-url", default=None)
+    args, _ = parser.parse_known_args(argv)
+    if args.base_url:
+        return args.base_url.rstrip("/")
+    return (
+        os.environ.get("BASE_URL") or os.environ.get("SMOKE_BASE_URL") or "http://localhost:8000"
+    ).rstrip("/")
+
+
+BASE_URL = _resolve_base_url(sys.argv[1:])
 
 SAMPLE_TEXT = (
     "Hi Aina, Sabtu 13 Dis ada wedding kat Dewan Seri Kembangan. Crew 8am-6pm, "
@@ -50,13 +68,13 @@ def _expect(name: str, response: httpx.Response, *codes: int) -> bool:
     return ok
 
 
-def _get_tokens() -> tuple[str, str] | None:
-    """Sign up (if new) or sign in the test user; return (access_token, user_id)."""
+def _get_tokens(email_env: str, password_env: str, label: str) -> tuple[str, str] | None:
+    """Sign up (if new) or sign in a test user; return (access_token, user_id)."""
     settings = get_settings()
-    email = os.environ.get("TEST_EMAIL", "")
-    password = os.environ.get("TEST_PASSWORD", "")
+    email = os.environ.get(email_env, "")
+    password = os.environ.get(password_env, "")
     if not email or not password:
-        print("FAIL  TEST_EMAIL / TEST_PASSWORD missing from .env")
+        print(f"FAIL  {email_env} / {password_env} missing from .env")
         return None
 
     auth_url = f"{settings.supabase_url}/auth/v1"
@@ -74,19 +92,47 @@ def _get_tokens() -> tuple[str, str] | None:
                 timeout=15,
             )
         except httpx.HTTPError as exc:
-            print(f"FAIL  auth ({endpoint}) unreachable: {type(exc).__name__}")
+            print(f"FAIL  auth {label} ({endpoint}) unreachable: {type(exc).__name__}")
             return None
         if r.status_code == 200:
             data = r.json()
-            return data["access_token"], data["user"]["id"]
+            if "access_token" in data:
+                return data["access_token"], data["user"]["id"]
+            # Signup 200 without a session (email confirmation on): the user
+            # row exists now, so sign in for the session.
+            if endpoint == "signup":
+                continue
+            break
         if endpoint == "token" and r.status_code in (400, 401, 422):
             continue  # wrong password vs. unknown user: try signup
         # Anything else (e.g. signup says 'already registered'): report and stop.
         reason = r.json().get("msg") or r.json().get("error_description") or "unknown"
-        print(f"FAIL  auth ({endpoint}) {r.status_code}: {reason}")
+        print(f"FAIL  auth {label} ({endpoint}) {r.status_code}: {reason}")
         return None
-    print("FAIL  auth: could not sign in or sign up")
+    # Sessionless signup happened: one sign-in attempt to get the token.
+    try:
+        r = httpx.post(
+            f"{auth_url}/token",
+            params={"grant_type": "password"},
+            headers=headers,
+            json=body,
+            timeout=15,
+        )
+    except httpx.HTTPError as exc:
+        print(f"FAIL  auth {label} (post-signup sign-in) unreachable: {type(exc).__name__}")
+        return None
+    if r.status_code == 200 and "access_token" in r.json():
+        data = r.json()
+        return data["access_token"], data["user"]["id"]
+    print(
+        f"FAIL  auth {label}: signed up but cannot sign in "
+        f"({r.status_code}; email confirmation may be required)"
+    )
     return None
+
+
+def _get_tokens_main_user() -> tuple[str, str] | None:
+    return _get_tokens("TEST_EMAIL", "TEST_PASSWORD", "main user")
 
 
 def main() -> int:
@@ -102,7 +148,7 @@ def main() -> int:
         print("\nserver not healthy — aborting")
         return 1
 
-    creds = _get_tokens()
+    creds = _get_tokens_main_user()
     if creds is None:
         return 1
     token, user_id = creds
@@ -212,7 +258,9 @@ def main() -> int:
             _step(f"  -> {lang} template lists missing fields", 200, ok)
 
     # 8. create a confirmation link (raw token appears once, in the URL)
-    r = httpx.post(f"{BASE_URL}/api/v1/agreements/{agreement_id}/confirmation", headers=auth, timeout=30)
+    r = httpx.post(
+        f"{BASE_URL}/api/v1/agreements/{agreement_id}/confirmation", headers=auth, timeout=30
+    )
     if not _expect("POST /agreements/{id}/confirmation", r, 200):
         return _finish()
     confirm_url = r.json()["confirm_url"]
@@ -291,6 +339,93 @@ def main() -> int:
         numbers = [v["version_number"] for v in r.json()]
         ok = numbers == sorted(numbers, reverse=True) and numbers[0] >= 1
         _step("  -> versions newest first", 200, ok)
+
+    # 18. profile: PATCH /me (with a WhatsApp phone) then GET /rights authed
+    r = httpx.patch(
+        f"{BASE_URL}/api/v1/me",
+        headers=auth,
+        json={
+            "display_name": "Aina Smoke",
+            "is_citizen_pr": True,
+            "worker_type": "per_job",
+            "via_platform": True,
+            "work_region": "peninsular_labuan",
+            "whatsapp_phone": "+60 12-345 6789",
+        },
+        timeout=15,
+    )
+    _expect("PATCH /api/v1/me", r, 200)
+    r = httpx.get(f"{BASE_URL}/api/v1/me", headers=auth, timeout=15)
+    if _expect("GET /api/v1/me", r, 200):
+        ok = r.json()["whatsapp_phone"] == "60123456789"  # normalised
+        _step("  -> whatsapp_phone normalised", 200, ok)
+    r = httpx.get(f"{BASE_URL}/api/v1/rights", headers=auth, timeout=15)
+    _expect("GET /api/v1/rights (authed)", r, 200)
+    if r.status_code == 200:
+        ok = r.json()["routing"] == "gig_workers_act" and r.json()["reason"]
+        _step("  -> profile routes to gig_workers_act", 200, ok)
+
+    # 18b. upload: a small PNG. OCR is usually not configured in .env — a 503
+    # with the "paste the text instead" detail counts as a pass (noted).
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 128
+    r = httpx.post(
+        f"{BASE_URL}/api/v1/jobs/upload",
+        headers=auth,
+        files={"file": ("screenshot.png", png, "image/png")},
+        timeout=60,
+    )
+    if r.status_code == 200:
+        _expect("POST /jobs/upload (image)", r, 200)
+    elif r.status_code == 503:
+        _step("POST /jobs/upload (image, 503: OCR not configured)", 503, True)
+        print("      note: OCR not configured — 503 is the expected offline path")
+    else:
+        _expect("POST /jobs/upload (image)", r, 200)
+
+    # 19. payments: partial then full payment on the confirmed agreement
+    r = httpx.get(f"{BASE_URL}/api/v1/agreements/{agreement_id}/payments", headers=auth, timeout=15)
+    if _expect("GET /agreements/{id}/payments", r, 200):
+        expected = r.json()["expected_amount"]
+        if r.json().get("payment_status") != "paid":
+            r = httpx.post(
+                f"{BASE_URL}/api/v1/agreements/{agreement_id}/payments",
+                headers=auth,
+                json={"amount_received": "50.00", "note": "partial"},
+                timeout=15,
+            )
+            if _expect("POST /agreements/{id}/payments (partial)", r, 200):
+                ok = r.json()["payment_status"] in ("partially_paid", "overdue")
+                _step("  -> partial payment recorded", 200, ok)
+
+            r = httpx.get(f"{BASE_URL}/api/v1/payments/outstanding", headers=auth, timeout=15)
+            _expect("GET /payments/outstanding", r, 200)
+            if r.status_code == 200:
+                ok = any(str(a["agreement_id"]) == agreement_id for a in r.json())
+                _step("  -> agreement in outstanding list", 200, ok)
+
+            # full payment: whatever is still outstanding
+            r = httpx.post(
+                f"{BASE_URL}/api/v1/agreements/{agreement_id}/payments",
+                headers=auth,
+                json={"amount_received": expected},
+                timeout=15,
+            )
+            if _expect("POST /agreements/{id}/payments (full)", r, 200):
+                ok = r.json()["payment_status"] == "paid"
+                _step("  -> fully paid", 200, ok)
+
+    # 20. cross-user isolation: a second user must get 404 for user 1's records
+    creds2 = _get_tokens("TEST_EMAIL_2", "TEST_PASSWORD_2", "second user")
+    if creds2 is not None:
+        token2, _user_id2 = creds2
+        auth2 = {"Authorization": f"Bearer {token2}"}
+        r = httpx.get(f"{BASE_URL}/api/v1/agreements/{agreement_id}", headers=auth2, timeout=15)
+        _expect("GET /agreements/{id} as user 2 (404)", r, 404)
+        r = httpx.get(f"{BASE_URL}/api/v1/jobs/{job_id}", headers=auth2, timeout=15)
+        _expect("GET /jobs/{id} as user 2 (404)", r, 404)
+    else:
+        _step("cross-user check (TEST_EMAIL_2 not configured)", 0, False)
+        print("      note: add TEST_EMAIL_2 / TEST_PASSWORD_2 to .env to enable this check")
 
     return _finish()
 

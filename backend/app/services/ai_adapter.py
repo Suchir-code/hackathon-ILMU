@@ -5,16 +5,21 @@ whenever the package isn't installed (mock mode, CI, frontend-only checkouts).
 All access is lazy, through get_provider() / extract().
 
 Provider selection, in order:
-  1. USE_MOCK_AI=true                      -> the backend's own mock (no ai_engine)
-  2. ai_engine.providers.get_provider()    -> factory (reads AI_ENGINE_PROVIDER)
-  3. ai_engine.providers.MockAIProvider    -> fallback if the factory is absent
+  1. USE_MOCK_AI=true  -> the backend's own mock (no ai_engine at all)
+  2. ai_engine.providers.get_provider(require_real=True)  -> the only real path.
+     The factory reads AI_ENGINE_PROVIDER; with require_real=True a
+     mis-configured mock provider raises ProviderConfigurationError instead
+     of silently returning mock data — we fail closed when real AI was asked
+     for. If ai_engine.providers has no callable get_provider, we raise
+     AIEngineNotInstalled (no MockAIProvider fallback).
 
-Keeping construction here means switching to the real ILMU provider is a
-config change (AI_ENGINE_PROVIDER + key), not a code change.
+Switching providers is a config change (AI_ENGINE_PROVIDER + key), not a
+code change.
 
 Error mapping (extract):
   InvalidInputError            -> 422
-  ProviderError / timeout      -> 503 {"detail": "AI service is unavailable. Please try again."}
+  ProviderError (incl. ProviderConfigurationError) / timeout
+                               -> 503 {"detail": "AI service is unavailable. Please try again."}
   output that fails validation -> 502 {"detail": "AI returned an invalid response."}
 """
 
@@ -60,9 +65,15 @@ def get_provider():
             "Install it (pip install -e .. from backend/) or set USE_MOCK_AI=true."
         ) from exc
     factory = getattr(ai_providers, "get_provider", None)
-    if callable(factory):
-        return factory()  # reads AI_ENGINE_PROVIDER
-    return ai_providers.MockAIProvider()
+    if not callable(factory):
+        raise AIEngineNotInstalled(
+            "The installed ai_engine package has no get_provider() factory "
+            "(too old a version?). Install the ai_engine package that "
+            "provides ai_engine.providers.get_provider, or set USE_MOCK_AI=true."
+        )
+    # require_real=True: a mock provider must fail closed here instead of
+    # silently returning mock data when real AI was configured.
+    return factory(require_real=True)  # reads AI_ENGINE_PROVIDER
 
 
 def _ai_errors() -> tuple[type, ...]:
@@ -122,6 +133,14 @@ def extract(text: str, today: Optional[str] = None) -> JobFields:
         provider = get_provider()
     except AIEngineNotInstalled:
         logger.error("ai_engine not installed; set USE_MOCK_AI=true or install ai_engine")
+        raise HTTPException(status_code=503, detail=SERVICE_UNAVAILABLE_DETAIL) from None
+    except Exception as exc:
+        # The factory itself failed (e.g. ProviderConfigurationError when a
+        # mock provider is configured but real AI was required). Log the
+        # error type only — never the message, which could echo a key.
+        if isinstance(exc, _ai_errors()):
+            raise _map_ai_error(exc) from None
+        logger.warning("ai_provider_error type=%s", type(exc).__name__)
         raise HTTPException(status_code=503, detail=SERVICE_UNAVAILABLE_DETAIL) from None
     result = _run_with_timeout(provider, text, today)
 
