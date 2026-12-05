@@ -1,9 +1,16 @@
-# Secrets
+# Local environment and credentials
 .env
 .env.*
 !.env.example
+ai_engine/.env
+ai_engine/.env.*
+!ai_engine/.env.example
 
-# Python virtual environments
+# Python tooling
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
 .venv/
 venv/
-__pycache__/
