@@ -51,15 +51,19 @@ export function Navbar({
       <nav className="site-nav">
 
         {session && (
-          <>
-            <Link to="/dashboard">
-              {t('Papan pemuka', 'Dashboard')}
-            </Link>
+            <>
+                <Link to="/dashboard">
+                    {t('Papan pemuka', 'Dashboard')}
+                </Link>
 
-            <Link to="/jobs/new">
-              {t('Tawaran baharu', 'New offer')}
-            </Link>
-          </>
+                <Link to="/jobs/new">
+                    {t('Tawaran baharu', 'New offer')}
+                </Link>
+
+                <Link to="/profile">
+                    {t('Profil', 'Profile')}
+                </Link>
+            </>
         )}
 
         <Link to="/resources">
