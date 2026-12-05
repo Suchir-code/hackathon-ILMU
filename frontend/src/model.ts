@@ -61,6 +61,14 @@ export type Version = {
     created_at: string;
 };
 
+export type VersionHistory = {
+    id: string;
+    version_number: number;
+    created_at: string;
+    is_locked: boolean;
+    terms?: Terms;
+};
+
 export type Agreement = {
     id: string;
     status: Status;
@@ -74,10 +82,22 @@ export type Agreement = {
     received_amount: string;
 };
 
+export type FieldChange = {
+    field: string;
+    type: string;
+    old?: string | null;
+    new: string | null;
+    explanation_bm: string;
+    explanation_en: string;
+    hours_delta?: number | null;
+};
+
 export type Comparison = {
     original_version_id: string;
     proposed_terms: Terms;
     explanation: string;
+    change_id: string | null;
+    changes: FieldChange[];
 };
 
 export const sample = 'Sabtu ni boleh tolong setup event? Upah RM150, nanti bayar.';
