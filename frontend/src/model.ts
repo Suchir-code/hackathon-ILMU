@@ -127,6 +127,59 @@ export type Comparison = {
     changes: FieldChange[];
 };
 
+export type WorkerType =
+    | 'per_job'
+    | 'part_time_employee';
+
+export type WorkRegion =
+    | 'peninsular_labuan'
+    | 'sabah'
+    | 'sarawak';
+
+export type ServiceCategory =
+    | 'acting'
+    | 'film_production'
+    | 'music'
+    | 'aesthetic'
+    | 'translation'
+    | 'journalism'
+    | 'prenatal_postnatal_care'
+    | 'elderly_palliative_rehab_care'
+    | 'photography_videography'
+    | 'other';
+
+export type UserProfile = {
+    display_name?: string | null;
+    preferred_language?: 'ms' | 'en' | null;
+    is_citizen_pr?: boolean | null;
+    worker_type?: WorkerType | null;
+    via_platform?: boolean | null;
+    service_category?: ServiceCategory | null;
+    work_region?: WorkRegion | null;
+    whatsapp_phone?: string | null;
+};
+
+export type LegalRouting =
+    | 'gig_workers_act'
+    | 'employment_act'
+    | 'general';
+
+export type LegalRight = {
+    law: string;
+    title: string;
+    summary: string;
+    source_name: string;
+    source_url: string;
+    verified: boolean;
+};
+
+export type RightsResponse = {
+    routing: LegalRouting;
+    reason: string;
+    rights: LegalRight[];
+    disclaimer: string;
+};
+
 export const sample = 'Sabtu ni boleh tolong setup event? Upah RM150, nanti bayar.';
 
 export const updateSample = 'Actually boleh stay lagi 3 jam untuk kemas sekali? Upah RM120 je ya, bayar bulan depan.';
