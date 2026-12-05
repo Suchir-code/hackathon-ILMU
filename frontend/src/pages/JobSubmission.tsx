@@ -39,13 +39,34 @@ export function JobSubmission({
   }, [file]);
 
   function validFile(selected: File) {
-    return (
-      selected.size <= 10 * 1024 * 1024 &&
-      (mode === 'image'
-        ? ['image/png', 'image/jpeg', 'image/webp']
-            .includes(selected.type)
-        : selected.type.startsWith('audio/'))
-    );
+      if (selected.size === 0) return false;
+
+      if (mode === 'image') {
+          return (
+              selected.size <= 5 * 1024 * 1024 &&
+              [
+                  'image/png',
+                  'image/jpeg',
+                  'image/webp'
+              ].includes(selected.type)
+          );
+      }
+
+      if (mode === 'voice') {
+          return (
+              selected.size <= 10 * 1024 * 1024 &&
+              [
+                  'audio/ogg',
+                  'audio/mpeg',
+                  'audio/mp4',
+                  'audio/x-m4a',
+                  'audio/wav',
+                  'audio/x-wav'
+              ].includes(selected.type)
+          );
+      }
+
+      return false;
   }
 
   function selectFile(selected: File | null) {
@@ -109,19 +130,24 @@ export function JobSubmission({
         {mode === 'text' ? (
           <>
             <label>
-              {t(
-                'Mesej WhatsApp / tawaran kerja',
-                'WhatsApp / job message'
-              )}
-
-              <textarea
-                value={text}
-                onChange={e => T(e.target.value)}
-                placeholder={t(
-                  'Tampal tawaran kerja anda...',
-                  'Paste your job offer...'
+                {t(
+                    'Mesej WhatsApp / tawaran kerja',
+                    'WhatsApp / job message'
                 )}
-              />
+
+                <textarea
+                    value={text}
+                    maxLength={10000}
+                    onChange={e => T(e.target.value)}
+                    placeholder={t(
+                        'Tampal tawaran kerja anda...',
+                        'Paste your job offer...'
+                    )}
+                />
+
+                <small className="muted">
+                    {text.length.toLocaleString()} / 10,000
+                </small>
             </label>
 
             <button
@@ -174,9 +200,9 @@ export function JobSubmission({
               hidden
               style={{ display: 'none' }}
               accept={
-                mode === 'image'
-                  ? 'image/png,image/jpeg,image/webp'
-                  : 'audio/*'
+                  mode === 'image'
+                      ? 'image/png,image/jpeg,image/webp'
+                      : '.ogg,.mp3,.m4a,.wav'
               }
               onChange={e => {
                 selectFile(e.target.files?.[0] || null);
@@ -263,12 +289,14 @@ export function JobSubmission({
               </button>
 
               <small className="muted">
-                {mode === 'image'
-                  ? 'PNG, JPG, WEBP'
-                  : t('Fail audio', 'Audio files')}
-                {' · '}
-                {t('Maksimum 10 MB', 'Maximum 10 MB')}
-              </small>
+                  {mode === 'image'
+                      ? 'PNG, JPG, WEBP'
+                      : 'OGG, MP3, M4A, WAV'}
+                  {' · '}
+                  {mode === 'image'
+                      ? t('Maksimum 5 MB', 'Maximum 5 MB')
+                      : t('Maksimum 10 MB', 'Maximum 10 MB')}
+              </small>              
 
               {!file && (
                 <small className="muted">
@@ -282,10 +310,17 @@ export function JobSubmission({
 
             {fileError && (
               <p className="alert" role="alert">
-                {t(
-                  'Pilih fail yang disokong dengan saiz maksimum 10 MB.',
-                  'Select a supported file up to 10 MB.'
-                )}
+              {mode === 'image'
+                  ? t(
+                      'Pilih imej PNG, JPG atau WEBP sehingga 5 MB.',
+                      'Select a PNG, JPG or WEBP image up to 5 MB.'
+                  )
+                  : t(
+                      'Pilih audio OGG, MP3, M4A atau WAV sehingga 10 MB.',
+                      'Select OGG, MP3, M4A or WAV audio up to 10 MB.'
+                  )
+              }
+                
               </p>
             )}
 
@@ -355,49 +390,63 @@ export function JobSubmission({
         </p>
 
         <button
-          disabled={
-            a.busy ||
-            (mode === 'text'
-              ? !text.trim()
-              : !file || !!fileError)
-          }
-          onClick={() =>
-            a.run(async () => {
-              if (mode === 'text' && !text.trim()) {
-                throw Error(
-                  t(
-                    'Masukkan mesej tawaran kerja.',
-                    'Enter a job message.'
-                  )
-                );
-              }
+            disabled={
+                a.busy ||
+                (mode === 'text'
+                    ? !text.trim() || text.length > 10000
+                    : !file || !!fileError)
+            }
+            onClick={() =>
+                a.run(async () => {
+                    if (mode === 'text' && !text.trim()) {
+                        throw Error(
+                            t(
+                                'Masukkan mesej tawaran kerja.',
+                                'Enter a job message.'
+                            )
+                        );
+                    }
 
-              if (
-                mode !== 'text' &&
-                (!file || !validFile(file))
-              ) {
-                throw Error(
-                  t(
-                    'Pilih fail yang disokong dengan saiz maksimum 10 MB.',
-                    'Select a supported file up to 10 MB.'
-                  )
-                );
-              }
+                    if (mode === 'text' && text.length > 10000) {
+                        throw Error(
+                            t(
+                                'Mesej tidak boleh melebihi 10,000 aksara.',
+                                'Message must not exceed 10,000 characters.'
+                            )
+                        );
+                    }
 
-              onJob(
-                await api.analyse(
-                  text,
-                  mode === 'text' ? null : file
-                )
-              );
+                    if (
+                        mode !== 'text' &&
+                        (!file || !validFile(file))
+                    ) {
+                        throw Error(
+                            mode === 'image'
+                                ? t(
+                                    'Pilih imej PNG, JPG atau WEBP sehingga 5 MB.',
+                                    'Select a PNG, JPG or WEBP image up to 5 MB.'
+                                )
+                                : t(
+                                    'Pilih audio OGG, MP3, M4A atau WAV sehingga 10 MB.',
+                                    'Select OGG, MP3, M4A or WAV audio up to 10 MB.'
+                                )
+                        );
+                    }
 
-              nav('/jobs/review');
-            })
-          }
+                    onJob(
+                        await api.analyse(
+                            text,
+                            mode === 'text' ? null : file
+                        )
+                    );
+
+                    nav('/jobs/review');
+                })
+            }
         >
-          {a.busy
-            ? t('Sedang menganalisis...', 'Analysing...')
-            : t('Analisis tawaran', 'Analyse offer') + ' →'}
+            {a.busy
+                ? t('Sedang menganalisis...', 'Analysing...')
+                : t('Analisis tawaran', 'Analyse offer') + ' →'}
         </button>
 
         <Feedback a={a} />
