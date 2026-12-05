@@ -8,6 +8,9 @@ import {
     type VersionHistory,
     type Key,
     type Risk,
+    type PaymentRecord,
+    type OutstandingPayment,
+    type PaymentStatus,
     diff,
     keys,
     empty,
@@ -193,6 +196,60 @@ const version = (terms: Terms, n: number) => ({
     terms: clone(terms),
     created_at: now()
 });
+
+function demoPayment(i: string): PaymentRecord {
+    const a = get(i);
+
+    const v = a.versions.find(
+        v => v.id === a.latest_confirmed_version_id
+    );
+
+    if (!v) {
+        throw Error('Confirm agreement first.');
+    }
+
+    if (!v.terms.payment_amount) {
+        throw Error('Payment amount has not been specified.');
+    }
+
+    const expected = cents(v.terms.payment_amount);
+    const received = cents(a.received_amount);
+    const outstanding = expected - received;
+
+    const today = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kuala_Lumpur',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+    }).format(new Date());
+
+    const deadline = v.terms.payment_deadline;
+
+    let status: PaymentStatus = 'pending';
+
+    if (outstanding <= 0) {
+        status = 'paid';
+    } else if (
+        deadline &&
+        /^\d{4}-\d{2}-\d{2}$/.test(deadline) &&
+        deadline < today
+    ) {
+        status = 'overdue';
+    } else if (received > 0) {
+        status = 'partially_paid';
+    }
+
+    return {
+        agreement_id: i,
+        payment_status: status,
+        expected_amount: money(expected),
+        received_amount: money(received),
+        outstanding_amount: money(outstanding),
+        payment_unit: v.terms.payment_unit,
+        payment_deadline: deadline,
+        last_updated_at: null
+    };
+}
 
 export const api = {
 
@@ -706,21 +763,116 @@ export const api = {
         }));
     },
 
-    async payment(i: string, amount: string): Promise<Agreement> {
-        if (!demo)
-            return request(`/agreements/${i}/payments`, 'POST', {
-                received_amount: amount,
-                confirmed: true
-            });
+    async getPayment(i: string): Promise<PaymentRecord> {
+        if (demo) {
+            return demoPayment(i);
+        }
+
+        return request<PaymentRecord>(
+            `/agreements/${i}/payments`
+        );
+    },
+
+    async payment(
+        i: string,
+        amount: string,
+        note?: string
+    ): Promise<PaymentRecord> {
+        const n = cents(amount.trim());
+
+        if (n <= 0) {
+            throw Error(
+                'Payment amount must be greater than zero.'
+            );
+        }
+
+        if (note && note.length > 500) {
+            throw Error(
+                'Payment note must not exceed 500 characters.'
+            );
+        }
+
+        if (!demo) {
+            return request<PaymentRecord>(
+                `/agreements/${i}/payments`,
+                'POST',
+                {
+                    amount_received: money(n),
+                    note: note?.trim() || null
+                }
+            );
+        }
+
         const a = get(i);
-        const v = a.versions.find(v => v.id === a.latest_confirmed_version_id);
-        if (!v)
-            throw Error('Confirm agreement first');
-        const n = cents(amount);
-        if (n > cents(v.terms.payment_amount || '0'))
-            throw Error('Amount exceeds agreed payment');
-        a.received_amount = money(n);
-        return clone(a);
+        const current = demoPayment(i);
+
+        const expected = cents(
+            current.expected_amount || '0'
+        );
+
+        const received = cents(
+            current.received_amount || '0'
+        );
+
+        if (n > expected * 10) {
+            throw Error(
+                'Payment amount is unusually large. Check the amount.'
+            );
+        }
+
+        a.received_amount = money(received + n);
+
+        return {
+            ...demoPayment(i),
+            last_updated_at: now()
+        };
+    },
+
+    async outstandingPayments(): Promise<OutstandingPayment[]> {
+        if (!demo) {
+            return request<OutstandingPayment[]>(
+                '/payments/outstanding'
+            );
+        }
+
+        const result: OutstandingPayment[] = [];
+
+        for (const a of records) {
+            if (
+                !a.latest_confirmed_version_id ||
+                a.status === 'cancelled'
+            ) {
+                continue;
+            }
+
+            const v = a.versions.find(
+                v => v.id === a.latest_confirmed_version_id
+            );
+
+            if (!v?.terms.payment_amount) {
+                continue;
+            }
+
+            const p = demoPayment(a.id);
+
+            if (p.payment_status !== 'paid') {
+                result.push({
+                    agreement_id: a.id,
+                    job_title: v.terms.job_title,
+                    payment_status: p.payment_status,
+                    expected_amount: p.expected_amount,
+                    received_amount: p.received_amount,
+                    outstanding_amount: p.outstanding_amount,
+                    payment_deadline: p.payment_deadline
+                });
+            }
+        }
+
+        return result.sort(
+            (a, b) =>
+                Number(b.payment_status === 'overdue') -
+                Number(a.payment_status === 'overdue')
+        );
     }
 };
 
