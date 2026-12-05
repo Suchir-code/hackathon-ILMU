@@ -82,6 +82,33 @@ export type Agreement = {
     received_amount: string;
 };
 
+export type PaymentStatus =
+    | 'paid'
+    | 'partially_paid'
+    | 'overdue'
+    | 'pending';
+
+export type PaymentRecord = {
+    agreement_id: string;
+    payment_status: PaymentStatus;
+    expected_amount?: string | null;
+    payment_unit?: string | null;
+    received_amount?: string | null;
+    outstanding_amount?: string | null;
+    payment_deadline?: string | null;
+    last_updated_at?: string | null;
+};
+
+export type OutstandingPayment = {
+    agreement_id: string;
+    job_title?: string | null;
+    payment_status: PaymentStatus;
+    expected_amount?: string | null;
+    received_amount?: string | null;
+    outstanding_amount?: string | null;
+    payment_deadline?: string | null;
+};
+
 export type FieldChange = {
     field: string;
     type: string;
