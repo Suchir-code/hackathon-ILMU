@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { api } from '../api';
-import { keys, cents, type Job } from '../model';
+import { keys, cents, type Job, type Key } from '../model';
 import { useUI } from '../context/AppContext';
 import { useAction } from '../hooks/useAction';
 import { Card } from '../components/Card';
@@ -26,6 +26,41 @@ export function JobReview({
   const { label, lang, t } = useUI();
 
   if (!job) return <Navigate to="/jobs/new" />;
+
+  const paymentUnits = [
+    { value: 'hour', label: t('Sejam', 'Per hour') },
+    { value: 'day', label: t('Sehari', 'Per day') },
+    { value: 'week', label: t('Seminggu', 'Per week') },
+    { value: 'month', label: t('Sebulan', 'Per month') },
+    { value: 'job', label: t('Setiap kerja', 'Per job') }
+];
+
+const paymentMethods = [
+    { value: 'bank_transfer', label: t('Pindahan bank', 'Bank transfer') },
+    { value: 'cash', label: t('Tunai', 'Cash') },
+    { value: 'ewallet', label: t('E-dompet', 'E-wallet') },
+    { value: 'other', label: t('Lain-lain', 'Other') }
+];
+
+function updateField(k: Key, value: string) {
+    if (!job) return;
+
+    onJob({
+        ...job,
+        terms: {
+            ...job.terms,
+            [k]: value || null
+        },
+        missing_fields: value.trim()
+            ? job.missing_fields.filter(x => x !== k)
+            : [...new Set([...job.missing_fields, k])],
+        ambiguous_fields: job.ambiguous_fields.filter(
+            x => x !== k
+        )
+    });
+
+    R(false);
+}
 
   return (
     <>
@@ -62,24 +97,49 @@ export function JobReview({
                   </span>
                 )}
 
-                <input
-                  value={job.terms[k] || ''}
-                  onChange={e => {
-                    onJob({
-                      ...job,
-                      terms: {
-                        ...job.terms,
-                        [k]: e.target.value || null
-                      },
-                      ambiguous_fields:
-                        job.ambiguous_fields.filter(
-                          x => x !== k
-                        )
-                    });
+                {k === 'payment_unit' || k === 'payment_method' ? (
+                    <select
+                        value={job.terms[k] || ''}
+                        onChange={e => updateField(k, e.target.value)}
+                    >
+                        <option value="">
+                            {t('Belum dinyatakan', 'Not specified')}
+                        </option>
 
-                    R(false);
-                  }}
-                />
+                        {(k === 'payment_unit'
+                            ? paymentUnits
+                            : paymentMethods
+                        ).map(option => (
+                            <option
+                                key={option.value}
+                                value={option.value}
+                            >
+                                {option.label}
+                            </option>
+                        ))}
+                    </select>
+                ) : (
+                    <input
+                        type={
+                            k === 'work_date' ||
+                            k === 'payment_deadline'
+                                ? 'date'
+                                : k === 'start_time' ||
+                                  k === 'end_time'
+                                    ? 'time'
+                                    : 'text'
+                        }
+                        inputMode={
+                            k === 'payment_amount'
+                                ? 'decimal'
+                                : undefined
+                        }
+                        value={job.terms[k] || ''}
+                        onChange={e =>
+                            updateField(k, e.target.value)
+                        }
+                    />
+                )}
 
                 {job.source_references[k] && (
                   <small>
@@ -118,7 +178,44 @@ export function JobReview({
                 }
 
                 if (job.terms.payment_amount) {
-                  cents(job.terms.payment_amount);
+                    const amount = cents(job.terms.payment_amount);
+
+                    if (amount <= 0) {
+                        throw Error(
+                            t(
+                                'Jumlah bayaran mesti melebihi sifar.',
+                                'Payment amount must be greater than zero.'
+                            )
+                        );
+                    }
+                }
+
+                if (
+                    job.terms.payment_unit &&
+                    !paymentUnits.some(
+                        option => option.value === job.terms.payment_unit
+                    )
+                ) {
+                    throw Error(
+                        t(
+                            'Pilih unit bayaran yang sah.',
+                            'Select a valid payment unit.'
+                        )
+                    );
+                }
+
+                if (
+                    job.terms.payment_method &&
+                    !paymentMethods.some(
+                        option => option.value === job.terms.payment_method
+                    )
+                ) {
+                    throw Error(
+                        t(
+                            'Pilih kaedah bayaran yang sah.',
+                            'Select a valid payment method.'
+                        )
+                    );
                 }
 
                 const record = await api.create(job);
@@ -142,10 +239,45 @@ export function JobReview({
               {t('Mesej asal', 'Original message')}
             </h3>
 
-            <blockquote>
-              {job.normalised_text}
-            </blockquote>
+            {job.normalised_text ? (
+                <blockquote>
+                    {job.normalised_text}
+                </blockquote>
+            ) : (
+                <p className="muted">
+                    {t(
+                        'Transkrip penuh tidak tersedia. Sila semak petikan sumber dan terma yang dikenal pasti.',
+                        'Full transcript is unavailable. Review the source quotes and extracted terms.'
+                    )}
+                </p>
+            )}
           </Card>
+
+          {(job.warnings?.length ?? 0) > 0 && (
+              <Card>
+                  <h3>
+                      {t(
+                          'Amaran analisis',
+                          'Analysis warnings'
+                      )}
+                  </h3>
+
+                  <ul>
+                      {job.warnings?.map((warning, index) => (
+                          <li key={index}>
+                              {warning}
+                          </li>
+                      ))}
+                  </ul>
+
+                  <p className="muted">
+                      {t(
+                          'Sila semak maklumat yang dikenal pasti sebelum meneruskan.',
+                          'Review the extracted information before continuing.'
+                      )}
+                  </p>
+              </Card>
+          )}
 
           <ScamWarning risk={job.risk} />
 
