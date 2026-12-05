@@ -15,6 +15,11 @@ RUN pip install --no-cache-dir -r /tmp/requirements.txt tzdata
 
 COPY backend/app /srv/app
 COPY integrations /srv/integrations
+COPY ai_engine /srv/ai_engine
+
+# The backend requirements include the AI engine's runtime dependencies.
+# Validate the image dependency set and the credential-free mock import path.
+RUN python -m pip check && AI_ENGINE_PROVIDER=mock python -c "from ai_engine.providers import get_provider; from ai_engine.providers.mock import MockAIProvider; assert isinstance(get_provider(), MockAIProvider)"
 
 RUN useradd --create-home --uid 10001 appuser
 USER appuser
