@@ -11,6 +11,9 @@ import {
     type PaymentRecord,
     type OutstandingPayment,
     type PaymentStatus,
+    type UserProfile,
+    type RightsResponse,
+    type LegalRouting,
     diff,
     keys,
     empty,
@@ -178,6 +181,16 @@ const id = () => crypto.randomUUID();
 
 const now = () => new Date().toISOString();
 let records: Agreement[] = [];
+let demoProfile: UserProfile = {
+    display_name: null,
+    preferred_language: null,
+    is_citizen_pr: null,
+    worker_type: null,
+    via_platform: null,
+    service_category: null,
+    work_region: null,
+    whatsapp_phone: null
+};
 let links: Record<string, {
     id: string;
     version: string;
@@ -252,6 +265,82 @@ function demoPayment(i: string): PaymentRecord {
 }
 
 export const api = {
+
+    async getProfile(): Promise<UserProfile> {
+        if (demo) {
+            return clone(demoProfile);
+        }
+
+        return request<UserProfile>('/me');
+    },
+
+    async updateProfile(
+        profile: UserProfile
+    ): Promise<UserProfile> {
+        if (
+            profile.display_name &&
+            profile.display_name.length > 100
+        ) {
+            throw Error(
+                'Display name must not exceed 100 characters.'
+            );
+        }
+
+        if (!demo) {
+            return request<UserProfile>(
+                '/me',
+                'PATCH',
+                profile
+            );
+        }
+
+        demoProfile = {
+            ...demoProfile,
+            ...profile
+        };
+
+        return clone(demoProfile);
+    },
+
+    async getRights(
+        useProfile = true
+    ): Promise<RightsResponse> {
+        if (!demo) {
+            return request<RightsResponse>('/rights');
+        }
+
+        const p = useProfile ? demoProfile : {};
+
+        let routing: LegalRouting = 'general';
+
+        if (
+            p.worker_type === 'part_time_employee' &&
+            p.work_region === 'peninsular_labuan'
+        ) {
+            routing = 'employment_act';
+        } else if (
+            p.worker_type === 'per_job' &&
+            p.is_citizen_pr === true &&
+            (
+                p.via_platform === true ||
+                (
+                    p.service_category != null &&
+                    p.service_category !== 'other'
+                )
+            )
+        ) {
+            routing = 'gig_workers_act';
+        }
+
+        return {
+            routing,
+            reason:
+                'Demo routing based on sample profile information.',
+            rights: [],
+            disclaimer:
+                'General information, not legal advice.'
+        };
+    },
 
     async analyse(text: string, file: File | null): Promise<Job> {
         if (!demo) {
