@@ -4,8 +4,11 @@ import {
     type Agreement,
     type Terms,
     type Comparison,
+    type FieldChange,
+    type VersionHistory,
     type Key,
     type Risk,
+    diff,
     keys,
     empty,
     sample,
@@ -152,6 +155,20 @@ type BackendPublicAgreement = Partial<Record<
 
 type BackendConfirmationResult = {
     result: 'confirmed' | 'correction_requested';
+};
+
+type BackendComparison = {
+    change_id: string | null;
+    changes: FieldChange[];
+    message: string;
+};
+
+type BackendRevision = {
+    decision: 'accept' | 'reject';
+    review_status: string;
+    version?: number;
+    status: Agreement['status'];
+    message: string;
 };
 
 const id = () => crypto.randomUUID();
@@ -510,48 +527,183 @@ export const api = {
         };
     },
 
-    async compare(i: string, text: string): Promise<Comparison> {
-        if (!demo)
-            return request(`/agreements/${i}/changes/analyse`, 'POST', {
-                text
-            });
+    async compare(
+        i: string,
+        text: string
+    ): Promise<Comparison> {
+        if (!text.trim() || text.length > 10000) {
+            throw Error(
+                'Enter a message between 1 and 10,000 characters.'
+            );
+        }
+
+        if (!demo) {
+            const result = await request<BackendComparison>(
+                `/agreements/${i}/changes/analyse`,
+                'POST',
+                { text }
+            );
+
+            const proposed: Terms = { ...empty };
+
+            for (const change of result.changes) {
+                const key = toFrontendKey(change.field);
+
+                if (key) {
+                    proposed[key] = change.new ?? null;
+                }
+            }
+
+            return {
+                original_version_id: '',
+                proposed_terms: proposed,
+                explanation: result.message,
+                change_id: result.change_id,
+                changes: result.changes
+            };
+        }
+
         const a = get(i);
-        const v = a.versions.find(v => v.id === a.latest_confirmed_version_id);
-        if (!v)
+
+        const v = a.versions.find(
+            v => v.id === a.latest_confirmed_version_id
+        );
+
+        if (!v) {
             throw Error('Confirm an agreement first.');
-        if (text !== updateSample)
-            throw Error('Demo supports the supplied change example only.');
-        if (v.terms.payment_amount !== '150' || v.terms.working_duration !== '6')
+        }
+
+        if (text !== updateSample) {
+            throw Error(
+                'Demo supports the supplied change example only.'
+            );
+        }
+
+        if (
+            Number(v.terms.payment_amount) !== 150 ||
+            v.terms.working_duration !== '6'
+        ) {
             throw Error('Demo requires RM150 and 6 hours.');
+        }
+
+        const proposed: Terms = {
+            ...v.terms,
+            payment_amount: '120.00',
+            working_duration: '9',
+            responsibilities: 'Setup and cleaning',
+            payment_deadline: null
+        };
+
+        const changes: FieldChange[] = diff(
+            v.terms,
+            proposed
+        ).map(key => ({
+            field: key,
+            type: key === 'payment_amount'
+                ? 'payment_decrease'
+                : key === 'working_duration'
+                    ? 'working_hours_change'
+                    : 'other_change',
+            old: v.terms[key],
+            new: proposed[key],
+            explanation_bm:
+                `${v.terms[key] ?? '—'} → ${proposed[key] ?? '—'}`,
+            explanation_en:
+                `${v.terms[key] ?? '—'} → ${proposed[key] ?? '—'}`
+        }));
+
+        a.status = 'revision_pending';
+
         return {
             original_version_id: v.id,
-            proposed_terms: {
-                ...v.terms,
-                payment_amount: '120',
-                working_duration: '9',
-                responsibilities: 'Setup and cleaning',
-                payment_deadline: 'Next month'
-            },
-            explanation: 'Sample: payment decreases by RM30 and duration increases by 3 hours.'
+            proposed_terms: proposed,
+            explanation:
+                'Sample: payment decreases by RM30 and duration increases by 3 hours.',
+            change_id: id(),
+            changes
         };
     },
 
-    async revise(i: string, c: Comparison): Promise<Agreement> {
-        if (!demo)
-            return request(`/agreements/${i}/revisions`, 'POST', {
-                ...c,
-                reviewed: true
-            });
+    async revise(
+        i: string,
+        c: Comparison,
+        decision: 'accept' | 'reject' = 'accept'
+    ): Promise<void> {
+        if (!c.change_id || !c.changes.length) {
+            throw Error('No changes available for review.');
+        }
+
+        if (!demo) {
+            await request<BackendRevision>(
+                `/agreements/${i}/revisions`,
+                'POST',
+                {
+                    change_id: c.change_id,
+                    decision
+                }
+            );
+
+            return;
+        }
+
         const a = get(i);
-        if (a.latest_confirmed_version_id !== c.original_version_id)
+
+        if (
+            a.latest_confirmed_version_id !==
+            c.original_version_id
+        ) {
             throw Error('Confirmed version changed.');
-        a.versions.push(version(c.proposed_terms, a.versions.length + 1));
+        }
+
+        if (a.status !== 'revision_pending') {
+            throw Error('No pending revision to review.');
+        }
+
+        if (decision === 'reject') {
+            a.status = 'confirmation_recorded';
+            return;
+        }
+
+        a.versions.push(
+            version(
+                c.proposed_terms,
+                a.versions.length + 1
+            )
+        );
+
         a.status = 'revision_pending';
-        return clone(a);
     },
 
-    async history(i: string): Promise<Agreement['versions']> {
-        return demo ? clone(get(i).versions) : request(`/agreements/${i}/versions`);
+    async history(i: string): Promise<VersionHistory[]> {
+        if (demo) {
+            const a = get(i);
+
+            const confirmedNumber = a.versions.find(
+                v => v.id === a.latest_confirmed_version_id
+            )?.version_number ?? 0;
+
+            return clone(a.versions).map(v => ({
+                ...v,
+                is_locked:
+                    v.version_number <= confirmedNumber
+            }));
+        }
+
+        const [versions, card] = await Promise.all([
+            request<BackendVersion[]>(
+                `/agreements/${i}/versions`
+            ),
+            request<BackendAgreement>(
+                `/agreements/${i}`
+            )
+        ]);
+
+        return versions.map(v => ({
+            ...v,
+            terms: v.version_number === card.version
+                ? toFrontendTerms(card.fields)
+                : undefined
+        }));
     },
 
     async payment(i: string, amount: string): Promise<Agreement> {
