@@ -1,0 +1,85 @@
+export const fields = {
+    job_title: 'Job title',
+    job_description: 'Job description',
+    hiring_party: 'Hiring party',
+    worker_name: 'Worker name',
+    work_date: 'Work date',
+    start_time: 'Start time',
+    end_time: 'End time',
+    working_duration: 'Working duration',
+    work_location: 'Work location',
+    responsibilities: 'Responsibilities',
+    payment_amount: 'Payment amount',
+    currency: 'Currency',
+    payment_method: 'Payment method',
+    payment_deadline: 'Payment deadline',
+    additional_obligations: 'Additional obligations',
+    benefits: 'Benefits'
+};
+
+export type Key = keyof typeof fields;
+
+export const keys = Object.keys(fields) as Key[];
+
+export type Terms = Record<Key, string | null>;
+
+export const empty = Object.fromEntries(keys.map(k => [k, null])) as Terms;
+
+export type Status = 'draft' | 'awaiting_confirmation' | 'confirmation_recorded' | 'acknowledgement_submitted' | 'revision_pending' | 'cancelled';
+
+export type Risk = {
+    assessment_status: 'warning_signs_detected' | 'more_information_required' | 'no_warning_signs_identified';
+    risk_indicators: {
+        label: string;
+        explanation: string;
+    }[];
+    explanation: string;
+};
+
+export type Job = {
+    id: string;
+    normalised_text: string;
+    terms: Terms;
+    missing_fields: Key[];
+    ambiguous_fields: Key[];
+    source_references: Partial<Record<Key, string>>;
+    risk: Risk;
+};
+
+export type Version = {
+    id: string;
+    version_number: number;
+    terms: Terms;
+    created_at: string;
+};
+
+export type Agreement = {
+    id: string;
+    status: Status;
+    versions: Version[];
+    latest_confirmed_version_id: string | null;
+    confirmation?: {
+        method: string;
+        confirmed_at: string;
+        version_id: string;
+    };
+    received_amount: string;
+};
+
+export type Comparison = {
+    original_version_id: string;
+    proposed_terms: Terms;
+    explanation: string;
+};
+
+export const sample = 'Sabtu ni boleh tolong setup event? Upah RM150, nanti bayar.';
+
+export const updateSample = 'Actually boleh stay lagi 3 jam untuk kemas sekali? Upah RM120 je ya, bayar bulan depan.';
+
+export const diff = (a: Terms, b: Terms) => keys.filter(k => a[k] !== b[k]);
+
+export const cents = (s: string) => { if (!/^\d+(\.\d{1,2})?$/.test(s))
+    throw Error('Enter a valid amount with up to two decimal places.'); const [a, b = ''] = s.split('.'); const n = Number(a) * 100 + Number(b.padEnd(2, '0')); if (!Number.isSafeInteger(n))
+    throw Error('Amount too large'); return n; };
+
+export const money = (n: number) => (n / 100).toFixed(2);
