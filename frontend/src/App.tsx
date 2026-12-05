@@ -16,6 +16,7 @@ import { ChangeComparison } from './pages/ChangeComparison';
 import { AgreementHistory } from './pages/AgreementHistory';
 import { PaymentDashboard } from './pages/PaymentDashboard';
 import { Resources } from './pages/Resources';
+import { Profile } from './pages/Profile';
 
 export default function App() {
   const [lang, setLang] = useState(
@@ -25,6 +26,8 @@ export default function App() {
   );
 
   const [session, setSession] = useState(false);
+  const [authReady, setAuthReady] =
+    useState(demo || !auth);
   const [job, J] = useState<Job | null>(null);
 
   const t = (m: string, e: string) =>
@@ -36,21 +39,59 @@ export default function App() {
   }, [lang]);
 
   useEffect(() => {
-    if (auth && !demo) {
-      auth.auth.getSession().then(
-        r => setSession(!!r.data.session)
-      );
+      if (auth && !demo) {
+          let active = true;
 
-      const { data } = auth.auth.onAuthStateChange(
-        (_e, s) => setSession(!!s)
-      );
+          auth.auth.getSession()
+              .then(r => {
+                  if (active) {
+                      setSession(!!r.data.session);
+                  }
+              })
+              .catch(() => {
+                  if (active) {
+                      setSession(false);
+                  }
+              })
+              .finally(() => {
+                  if (active) {
+                      setAuthReady(true);
+                  }
+              });
 
-      return () => data.subscription.unsubscribe();
-    }
+          const { data } =
+              auth.auth.onAuthStateChange(
+                  (_e, s) => {
+                      if (active) {
+                          setSession(!!s);
+                          setAuthReady(true);
+                      }
+                  }
+              );
+
+          return () => {
+              active = false;
+              data.subscription.unsubscribe();
+          };
+      }
   }, []);
 
-  const guard = (node: React.ReactNode) =>
-    session ? node : <Navigate to="/login" />;
+  const guard = (node: React.ReactNode) => {
+      if (!authReady) {
+          return (
+              <p role="status">
+                  {t(
+                      'Sedang menyemak sesi...',
+                      'Checking session...'
+                  )}
+              </p>
+          );
+      }
+
+      return session
+          ? node
+          : <Navigate to="/login" replace />;
+  };
 
   return (
     <C.Provider value={{ lang, setLang, session, setSession }}>
@@ -112,6 +153,11 @@ export default function App() {
           <Route
             path="/confirm/:token"
             element={<EmployerConfirmation />}
+          />
+
+          <Route
+              path="/profile"
+              element={guard(<Profile />)}
           />
 
           <Route
