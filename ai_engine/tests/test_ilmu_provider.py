@@ -107,6 +107,67 @@ def test_success_parses_contract_and_constructs_documented_request():
     assert seen["payload"]["messages"][1]["content"] == "Reference date: 2026-12-01."
 
 
+@pytest.mark.parametrize(
+    "quotes",
+    [
+        {"payment_amount": "RM150 per day", "start_time": "9 pagi"},
+        {},
+    ],
+)
+def test_source_quotes_dictionary_is_valid_and_associations_are_preserved(quotes):
+    payload = JobFields(source_quotes=quotes).model_dump_json()
+    provider = make_provider(lambda request: completion_response(payload))
+
+    result = provider.extract_job_information("synthetic input")
+
+    assert result.source_quotes == quotes
+
+
+def test_extraction_prompt_requires_source_quotes_object_not_array():
+    captured = {}
+    provider = make_provider(
+        lambda request: (
+            captured.update(json.loads(request.content)),
+            completion_response(job_fields_json()),
+        )[1]
+    )
+
+    provider.extract_job_information("synthetic input")
+    prompt = captured["messages"][0]["content"]
+
+    assert "source_quotes MUST be a JSON" in prompt
+    assert "never an array" in prompt
+    assert '"source_quotes":{"payment_amount":"RM150 per day"' in prompt
+    assert 'return {"source_quotes":{}}' in prompt
+
+
+def test_actual_source_quotes_array_failure_is_rejected_without_repair_or_retry():
+    invalid = JobFields().model_dump(mode="json")
+    invalid["source_quotes"] = ["RM150 per day", "9 pagi"]
+    calls = []
+    provider = make_provider(
+        lambda request: (calls.append(request), completion_response(json.dumps(invalid)))[1]
+    )
+
+    with pytest.raises(ProviderResponseError, match="failed JobFields validation") as exc_info:
+        provider.extract_job_information("synthetic input")
+
+    assert len(calls) == 1
+    assert "RM150 per day" not in str(exc_info.value)
+    assert "9 pagi" not in str(exc_info.value)
+
+    diagnostic_provider = make_provider(lambda request: completion_response(json.dumps(invalid)))
+    with pytest.raises(ProviderResponseError) as diagnostic_error:
+        diagnostic_provider.extract_job_information("synthetic input", diagnostic=True)
+    diagnostic = str(diagnostic_error.value)
+    assert '"loc": ["source_quotes"]' in diagnostic
+    assert '"type": "dict_type"' in diagnostic
+    assert '"expected_field_type": "dict[str, str]"' in diagnostic
+    assert '"source_quotes": "array"' in diagnostic
+    assert "RM150 per day" not in diagnostic
+    assert "9 pagi" not in diagnostic
+
+
 def test_markdown_wrapped_json_is_accepted():
     fenced_json = f"```json\n{job_fields_json()}\n```"
     provider = make_provider(lambda request: completion_response(fenced_json))
@@ -225,6 +286,49 @@ def test_missing_response_envelope_and_wrong_field_type_are_rejected():
     typed = make_provider(lambda request: completion_response(json.dumps(invalid)))
     with pytest.raises(ProviderResponseError, match="failed JobFields validation"):
         typed.extract_job_information("input")
+
+
+def test_opt_in_schema_diagnostic_reports_types_and_locations_without_values():
+    invalid = JobFields().model_dump(mode="json")
+    invalid["payment_method"] = "cash_like"
+    invalid["work_date"] = "next Friday"
+    provider = make_provider(lambda request: completion_response(json.dumps(invalid)))
+
+    with pytest.raises(ProviderResponseError) as exc_info:
+        provider.extract_job_information("synthetic diagnostic only", diagnostic=True)
+
+    message = str(exc_info.value)
+    assert "payment_method" in message
+    assert "work_date" in message
+    assert "enum" in message
+    assert "date_from_datetime_parsing" in message
+    assert '"actual_field_types"' in message
+    assert '"expected_field_types"' in message
+    assert '"sanitized_structure"' in message
+    assert "cash_like" not in message
+    assert "next Friday" not in message
+    assert "synthetic diagnostic only" not in message
+    assert "sk-test-secret" not in message
+
+
+def test_opt_in_schema_diagnostic_reports_missing_and_unexpected_keys_without_values():
+    payload = JobFields().model_dump(mode="json")
+    payload.pop("benefits")
+    payload["unexpected_field"] = "must-not-appear"
+    provider = make_provider(lambda request: completion_response(json.dumps(payload)))
+
+    with pytest.raises(ProviderResponseError) as exc_info:
+        provider.extract_job_information("synthetic input", diagnostic=True)
+
+    message = str(exc_info.value)
+    assert '"benefits"' in message
+    assert '"unexpected_field"' in message
+    assert "must-not-appear" not in message
+
+    with pytest.raises(ProviderResponseError) as normal_error:
+        provider.extract_job_information("synthetic input")
+    assert "Safe schema diagnostic" not in str(normal_error.value)
+    assert "must-not-appear" not in str(normal_error.value)
 
 
 def test_secret_is_not_in_settings_representation_or_provider_errors():

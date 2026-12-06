@@ -135,15 +135,24 @@ python -m ai_engine.evaluate_changes --live --limit 5
 
 The CLI requires `--live`, caps selection to the dataset size and reports only case IDs and match counts. It compares exact outputs to synthetic labels; this small set is not a validated benchmark.
 
+To inspect the first synthetic agreement-change failure without printing response values, run:
+
+```powershell
+python -m ai_engine.evaluate_changes --live --diagnose --limit 1
+```
+
+The diagnostic reports the response-validation stage, expected and actual structures by type, field locations and error types, or a value-free semantic error code. It stops at the selected failing case. This still sends the first synthetic dataset case to ILMU.
+
 `ai_engine/evaluations/message_generation_cases.json` contains 20 synthetic multilingual clarification and negotiation cases with explicit semantic criteria. Run a small opt-in live sample after setting the ILMU runtime credentials:
 
 ```powershell
 $env:AI_ENGINE_PROVIDER = "ilmu"
 $env:AI_ENGINE_ILMU_API_KEY = "<runtime inference key>"
-python -m ai_engine.evaluate_messages --live --limit 5
+python -m ai_engine.evaluate_messages --live --kind clarification --limit 5
+python -m ai_engine.evaluate_messages --live --kind negotiation --limit 5
 ```
 
-The message evaluator prints the generated text and its review criteria; its basic guardrail flag only checks structure and a small set of prohibited phrases. Human review is required for tone, factual fidelity, language quality, and all remaining semantic criteria. No live request is run by pytest.
+Use `--kind change_clarification` to evaluate proposed-agreement message cases, or omit `--kind` for the dataset order. The evaluator prints the generated text and review criteria; automated checks screen for internal field identifiers, questions outside the supplied intention, an explicit missing value repeated as confirmed, repeated unrelated clarification terms, omitted explicit amounts, unauthorized acceptance wording, empty/unusable output, and known injection strings. These checks do not establish semantic quality. Human review is still required for naturalness, completeness and factual consistency. No live request is run by pytest.
 
 ## Opt-in live smoke test
 
@@ -155,7 +164,9 @@ $env:AI_ENGINE_ILMU_API_KEY = "<your ILMU Console API key>"
 python -m ai_engine.smoke_test
 ```
 
-Obtain runtime inference credentials from ILMU Console. ILMUcode coding credentials are separate. Do not commit credentials; `.env` is ignored. The live request was not run during implementation because no API key was configured.
+If the synthetic smoke test fails with a schema-validation error, rerun it with `python -m ai_engine.smoke_test --diagnose-schema`. This opt-in mode reports Pydantic locations/error types, expected and actual field types, missing/unexpected names, and a value-free response shape. It does not print response values, conversations, or credentials. It is limited to the smoke test's hard-coded synthetic prompt; normal backend errors remain sanitized.
+
+Obtain runtime inference credentials from ILMU Console. ILMUcode coding credentials are separate. Do not commit credentials; `.env` is ignored. A successful smoke test confirms connectivity and schema-valid output, not model accuracy.
 
 ## Official API documentation checked
 
