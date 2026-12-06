@@ -32,6 +32,23 @@ class ProviderTimeoutError(ProviderError):
 class ProviderResponseError(ProviderError):
     """Raised when provider output cannot be parsed or validated."""
 
+    def __init__(
+        self,
+        message: str,
+        *,
+        failure_stage: str | None = None,
+        validation_codes: tuple[str, ...] = (),
+        initial_validation_codes: tuple[str, ...] = (),
+        repair_validation_codes: tuple[str, ...] = (),
+        detected_topics: tuple[str, ...] = (),
+    ) -> None:
+        super().__init__(message)
+        self.failure_stage = failure_stage
+        self.validation_codes = validation_codes
+        self.initial_validation_codes = initial_validation_codes
+        self.repair_validation_codes = repair_validation_codes
+        self.detected_topics = detected_topics
+
 
 class ProviderRequestError(ProviderError):
     """Raised for non-retryable request, billing, or provider failures."""

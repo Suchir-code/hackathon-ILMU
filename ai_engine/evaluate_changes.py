@@ -21,6 +21,11 @@ def main() -> int:
         help="confirm that this command may send synthetic cases to ILMU",
     )
     parser.add_argument("--limit", type=int, default=5, help="number of cases to submit")
+    parser.add_argument(
+        "--diagnose",
+        action="store_true",
+        help="show value-free response-shape diagnostics for a failing synthetic case",
+    )
     args = parser.parse_args()
     if not args.live:
         parser.error("live requests are opt-in; pass --live to continue")
@@ -47,9 +52,12 @@ def main() -> int:
                 agreement,
                 case["message"],
                 today=dataset["reference_date"],
+                diagnostic=args.diagnose,
             )
         except ProviderError as exc:
             print(f"{case['id']}: provider failure ({type(exc).__name__}); evaluation stopped.")
+            if args.diagnose:
+                print(str(exc))
             return 2
 
         result_payload = result.as_backend_payload()
