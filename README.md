@@ -7,6 +7,8 @@ Built by Chicken Developers for the ILMUcode Jom Bina Hackathon 2026.
 
 Part-timers and freelancers in Malaysia often agree on jobs over WhatsApp or by voice. When the pay, hours or payment date change later, or payment is late, there is no clear record of what was promised. Dah Janji turns those chats into a confirmed agreement, flags what is missing or suspicious, and tracks every later change.
 
+The Gig Workers Act 2025 (Act 872) came into force on 31 March 2026, and KESUMA estimates about 1.64 million people work in Malaysia's gig economy ([KESUMA FAQ](https://www.mohr.gov.my/aktapekerjagig2025/assets/documents/faq.pdf)). Most still agree on jobs informally, so the new protections are hard to use without a clear record.
+
 ## Live
 
 | | Link |
@@ -25,6 +27,15 @@ The backend runs on a free instance, so the first request after a quiet period c
 3. Create an agreement and share a confirmation link with the hirer.
 4. Check later messages for changes, and keep the history and payments.
 
+## Highlights
+
+- **Catches unfair changes.** If a hirer writes "kerja sampai 8 malam, bayaran sama RM120", Dah Janji shows the end time moving from 18:00 to 20:00 and the new total working hours, for the same pay.
+- **Spots common scam signs**, such as an upfront deposit or a request for an IC photo, and explains why they matter.
+- **Understands how Malaysians write**: Malay, English and Manglish, including phrases like "Sabtu ni" and "tambah 1 jam".
+- **Knows which law applies.** Rights information is routed by work type and region: Act 872 for gig work, the Employment Act 1955 for part-time employees in Peninsular Malaysia and Labuan, and general guidance otherwise. Every item is verified against official sources.
+
+<!-- Screenshots: add docs/screenshots/extraction.png, change-detection.png, scam-warning.png and reference them here. -->
+
 ILMU extracts job details from messages, understands which terms a later message proposes to change, and drafts clarification and negotiation messages. Warning-sign rules, missing-field checks and the change comparison itself (old vs new values, money maths) are deterministic code. If the AI is unavailable, clarification falls back to a fixed template.
 
 WhatsApp: the webhook is built, but the web app is the supported way to use Dah Janji and does not
@@ -42,6 +53,11 @@ depend on it. See [docs/integrations.md](docs/integrations.md).
 - Confirmed agreement versions are locked; changes create a new version that needs confirmation again.
 - If the AI is unavailable, the app returns a clear error instead of made-up results.
 - Legal information shows only content verified against official sources, with a general-information disclaimer.
+
+## Quality
+
+- About 500 automated tests across the backend and AI engine, all runnable offline without real keys.
+- The AI is never trusted for numbers: comparisons and money maths are deterministic code.
 
 ## Repository
 
