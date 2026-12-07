@@ -329,4 +329,5 @@ def test_analyse_ai_503_still_returns_clearly_stated_details(authed):
     assert (fields["payment_amount"], fields["payment_unit"]) == ("120.00", "day")
     assert (fields["start_time"], fields["end_time"]) == ("10:00", "18:00")
     assert fields["payment_method"] == "cash"
-    assert fields["job_title"] is None  # nothing guessed
+    assert fields["job_title"] == "Jaga booth"  # read by our own rules
+    assert fields["hiring_party"] is None  # nothing guessed

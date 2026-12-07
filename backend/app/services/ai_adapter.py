@@ -40,7 +40,7 @@ from fastapi import HTTPException
 
 from app.core.config import get_settings
 from app.schemas.job import JobFields
-from app.services import relative_dates, simple_fields
+from app.services import own_extractor, relative_dates, simple_fields
 from app.services.masking import mask_contacts
 from app.services.pseudonymise import Pseudonymiser
 
@@ -221,6 +221,11 @@ def extract(text: str, today: Optional[str] = None) -> JobFields:
 
     text = mask_contacts(text)  # the AI does not need contact details
     clear = simple_fields.read(text)
+    own = own_extractor.read(text, date.fromisoformat(today) if today else None)
+    if settings.own_extractor_first and own_extractor.is_complete(own):
+        # Our own reader found everything that matters: no paid AI call.
+        logger.info("ai_call_skipped reason=own_extractor")
+        return JobFields.model_validate(own)
     stand_ins = _stand_ins()
     if stand_ins:
         text = stand_ins.mask_text(text)
@@ -234,7 +239,20 @@ def extract(text: str, today: Optional[str] = None) -> JobFields:
     result = _check_work_date(_apply_clear_values(result, clear), text, today)
     if result.payment_deadline is None and result.work_date and simple_fields.pays_same_day(text):
         result = result.model_copy(update={"payment_deadline": result.work_date})
-    return result
+    return _fill_blanks(result, own)
+
+
+_FILLABLE = ("job_title", "work_location", "hiring_party", "worker_name")
+
+
+def _fill_blanks(fields: JobFields, own: dict) -> JobFields:
+    """Use our own reader's title, place and names where the AI gave none."""
+    updates = {n: own[n] for n in _FILLABLE if own.get(n) and getattr(fields, n) is None}
+    if not updates:
+        return fields
+    quotes = {**fields.source_quotes}
+    quotes.update({n: own["source_quotes"][n] for n in updates if n in own["source_quotes"]})
+    return fields.model_copy(update={**updates, "source_quotes": quotes})
 
 
 _CLEAR_FIELDS =("payment_amount", "payment_unit", "start_time", "end_time", "payment_method")

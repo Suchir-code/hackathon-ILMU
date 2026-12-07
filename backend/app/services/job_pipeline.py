@@ -25,7 +25,7 @@ from fastapi import HTTPException
 from app.repositories import jobs as jobs_repo
 from app.repositories import risk as risk_repo
 from app.schemas.job import JobFields, RiskAssessment, compute_missing_fields
-from app.services import simple_fields
+from app.services import own_extractor
 from app.services.ai_adapter import today_kuala_lumpur
 from app.services.extract import extract_job_information
 from app.services.masking import mask_contacts, mask_sensitive
@@ -99,7 +99,7 @@ def analyse_and_store(
         # warning matters more than the missing details, so still show it.
         risk = assess_risk(masked)
         today = date.fromisoformat(today_kuala_lumpur())
-        clear = simple_fields.read(mask_contacts(masked), today)
+        clear = own_extractor.read(mask_contacts(masked), today)
         if exc.status_code not in (502, 503) or not (risk.indicators or clear):
             raise
         logger.warning("job_saved_without_ai status=%s", exc.status_code)
