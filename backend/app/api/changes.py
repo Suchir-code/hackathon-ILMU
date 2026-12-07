@@ -37,6 +37,7 @@ from app.services.agreement_status import InvalidTransition, validate_transition
 from app.services.ai_adapter import extract_proposed_changes, today_kuala_lumpur
 from app.services.change_detection import detect_changes
 from app.services.masking import mask_sensitive
+from app.services.simple_fields import may_change_terms
 
 logger = logging.getLogger("dahjanji.changes")
 
@@ -127,6 +128,9 @@ def analyse_changes(
     if not text:
         raise HTTPException(status_code=422, detail="Text must not be empty.")
     masked = mask_sensitive(text)
+    if not may_change_terms(masked):
+        logger.info("ai_call_skipped reason=no_term_words agreement_id=%s", agreement_id)
+        return AnalyseChangesResponse(change_id=None, changes=[], message=_NO_CHANGES_MESSAGE)
     # The AI understands WHICH fields the message proposes (ai_engine
     # resolves relative edits like "tambah 1 jam" to absolute values first);
     # the deterministic comparison below remains the single source of truth

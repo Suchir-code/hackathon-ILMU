@@ -46,3 +46,13 @@ def forbid_real_supabase(monkeypatch):
         if hasattr(module, "get_supabase"):
             monkeypatch.setattr(module, "get_supabase", _fail)
     yield
+
+
+@pytest.fixture(autouse=True)
+def _forget_clarification_drafts():
+    """Drafts are remembered in memory to save AI calls; tests start clean."""
+    from app.services import clarification
+
+    clarification._DRAFTS.clear()
+    yield
+    clarification._DRAFTS.clear()

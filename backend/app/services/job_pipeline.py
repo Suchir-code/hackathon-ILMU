@@ -15,9 +15,10 @@ source_type must be one of the job_submissions check values
 """
 
 import logging
-from datetime import date
+from datetime import date, datetime
 from typing import Optional
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 
@@ -39,6 +40,24 @@ def _extract_with_today(text: str) -> JobFields:
     """The pipeline's default extractor: passes the KL reference date so the
     AI can resolve relative phrases like 'Sabtu ni'."""
     return extract_job_information(text, today=today_kuala_lumpur())
+
+
+def _reuse_same_text(user_id: UUID, masked: str) -> Optional[JobFields]:
+    """Earlier extraction of the identical text by this user today, so the AI
+    is not paid twice. Same day only: "Jumaat ni" means a different date
+    tomorrow."""
+    row = jobs_repo.find_same_text_extraction(user_id, masked)
+    if not isinstance(row, dict) or not row.get("extracted_fields") or not row.get("created_at"):
+        return None
+    created = datetime.fromisoformat(str(row["created_at"]).replace("Z", "+00:00"))
+    if created.astimezone(ZoneInfo("Asia/Kuala_Lumpur")).date().isoformat() != (
+        today_kuala_lumpur()
+    ):
+        return None
+    try:
+        return JobFields.model_validate(row["extracted_fields"])
+    except ValueError:
+        return None
 
 
 def analyse_and_store(
@@ -70,7 +89,10 @@ def analyse_and_store(
     extractor = extract_fn or _extract_with_today
     processing_status = "extracted"
     try:
-        fields: JobFields = extractor(masked)
+        reused = None if extract_fn else _reuse_same_text(user_id, masked)
+        if reused is not None:
+            logger.info("ai_call_skipped reason=same_text")
+        fields: JobFields = reused or extractor(masked)
         risk: RiskAssessment = assess_risk(masked)
     except HTTPException as exc:
         # Our warning-sign checks do not need the AI. If they fire, a scam
