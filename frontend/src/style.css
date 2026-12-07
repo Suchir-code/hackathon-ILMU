@@ -2515,3 +2515,472 @@ textarea::placeholder {
   }
 
 }
+
+/* ========================================
+   Dah Janji — Worker Dashboard
+   ======================================== */
+
+.dj-dashboard {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+
+/* Page heading */
+
+.dj-dashboard-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 32px;
+}
+
+.dj-dashboard-heading h1 {
+  margin: 0 0 8px;
+  color: var(--text-primary);
+  font-size: clamp(30px, 4vw, 38px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+
+.dj-dashboard-heading p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 15px;
+}
+
+.dj-dashboard .dj-new-offer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 10px;
+  min-height: 46px;
+  padding: 12px 18px;
+  background: var(--brand-dark);
+  color: #ffffff;
+  border: 1px solid var(--brand-dark);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.dj-dashboard .dj-new-offer:hover {
+  background: var(--brand-hover);
+  color: #ffffff;
+  text-decoration: none;
+}
+
+
+/* Financial overview */
+
+.dj-financial-overview {
+  padding: 32px;
+  background: var(--brand-dark);
+  color: #ffffff;
+  border-radius: 12px;
+}
+
+.dj-balance-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.dj-balance-label {
+  margin: 0 0 12px;
+  color: #c8d9ce;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.dj-balance-amount {
+  color: #ffffff;
+  font-size: clamp(34px, 5vw, 52px);
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.dj-balance-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  color: #c8d9ce;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+}
+
+.dj-dashboard-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.dj-dashboard-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 24px;
+  border-right: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.dj-dashboard-metric:first-child {
+  padding-left: 0;
+}
+
+.dj-dashboard-metric:last-child {
+  padding-right: 0;
+  border-right: 0;
+}
+
+.dj-metric-value {
+  color: #ffffff;
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.dj-metric-value.dj-overdue-value {
+  color: #ffb9a9;
+}
+
+.dj-metric-label {
+  color: #c8d9ce;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+
+/* Dashboard sections */
+
+.dj-dashboard-section {
+  margin-top: 40px;
+}
+
+.dj-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.dj-section-heading h2 {
+  margin: 0 0 6px;
+  color: var(--text-primary);
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+.dj-section-heading p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.dj-record-count {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+
+/* Outstanding payment list */
+
+.dj-payment-list {
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+}
+
+.dj-payment-row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-height: 90px;
+  padding: 20px 24px;
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-default);
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.dj-payment-row:last-child {
+  border-bottom: 0;
+}
+
+.dj-payment-row:hover {
+  background: #f4f6f1;
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.dj-payment-row:focus-visible {
+  outline-offset: -3px;
+}
+
+.dj-payment-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.dj-payment-info h3 {
+  margin: 0 0 8px;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.dj-payment-info .pill {
+  display: inline-flex;
+  width: fit-content;
+}
+
+.dj-payment-balance {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  gap: 6px;
+  text-align: right;
+}
+
+.dj-payment-balance span {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.dj-payment-balance strong {
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.dj-payment-arrow {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+
+/* Empty states */
+
+.dj-dashboard-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px 24px;
+  background: #ffffff;
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  text-align: center;
+}
+
+.dj-dashboard-empty > svg {
+  color: var(--brand-primary);
+}
+
+.dj-dashboard-empty h3 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.dj-dashboard-empty p {
+  max-width: 420px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.dj-agreement-empty {
+  min-height: 220px;
+}
+
+.dj-agreement-empty .dj-new-offer {
+  margin-top: 8px;
+}
+
+
+/* Refresh button */
+
+.dj-dashboard .dj-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 14px;
+  background: #ffffff;
+  color: var(--brand-dark);
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.dj-dashboard .dj-refresh:not(:disabled):hover {
+  background: #edf0e9;
+  color: var(--brand-dark);
+}
+
+
+/* Agreement cards */
+
+.dj-agreement-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.dj-agreement-grid .card {
+  min-width: 0;
+  padding: 24px;
+  background: #ffffff;
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.dj-agreement-grid .card h2 {
+  margin: 16px 0 10px;
+  font-size: 19px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.dj-agreement-grid .card p {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.dj-agreement-grid .card a {
+  color: var(--brand-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+
+/* Mobile dashboard */
+
+@media (max-width: 720px) {
+
+  .dj-dashboard-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 18px;
+    margin-bottom: 24px;
+  }
+
+  .dj-dashboard-heading .dj-new-offer {
+    width: 100%;
+  }
+
+  .dj-financial-overview {
+    padding: 24px 20px;
+  }
+
+  .dj-balance-amount {
+    font-size: 36px;
+  }
+
+  .dj-balance-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .dj-dashboard-metrics {
+    margin-top: 24px;
+    padding-top: 20px;
+  }
+
+  .dj-dashboard-metric {
+    padding: 0 12px;
+  }
+
+  .dj-metric-value {
+    font-size: 24px;
+  }
+
+  .dj-metric-label {
+    font-size: 12px;
+  }
+
+  .dj-dashboard-section {
+    margin-top: 32px;
+  }
+
+  .dj-section-heading h2 {
+    font-size: 20px;
+  }
+
+  .dj-payment-row {
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .dj-payment-info h3 {
+    font-size: 14px;
+  }
+
+  .dj-payment-balance strong {
+    font-size: 14px;
+  }
+
+  .dj-payment-balance span {
+    font-size: 11px;
+  }
+
+  .dj-payment-arrow {
+    width: 16px;
+  }
+
+  .dj-agreement-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dj-agreement-grid .card {
+    padding: 20px;
+  }
+
+}
+
+@media (max-width: 380px) {
+
+  .dj-balance-amount {
+    font-size: 30px;
+  }
+
+  .dj-dashboard-metric {
+    padding: 0 8px;
+  }
+
+  .dj-payment-row {
+    gap: 8px;
+    padding: 14px 12px;
+  }
+
+  .dj-payment-arrow {
+    display: none;
+  }
+
+}
