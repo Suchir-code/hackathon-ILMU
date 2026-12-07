@@ -45,7 +45,7 @@ Source of truth: `.env.example`. Real values go only into Render, Vercel and loc
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every PR and push to `main`/`develop`: backend ruff + pytest, integrations ruff + pytest, AI engine, frontend test + build, and a Docker build. Frontend and AI jobs skip themselves until their files exist on the branch.
+`.github/workflows/ci.yml` runs on every PR and push to `main`/`develop`: backend ruff + pytest, integrations ruff + pytest, AI engine, frontend test + build, and a Docker build.
 
 ## Run locally
 
