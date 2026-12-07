@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { sample, type Job } from '../model';
 import { useUI } from '../context/AppContext';
@@ -89,7 +89,7 @@ export function JobSubmission({
           if (result.isFinal) finalText += result[0].transcript;
           else interimText += result[0].transcript;
         }
-        T(`${finalText}${interimText}`.trimStart());
+        T(`${finalText}${interimText}`.trimStart().slice(0, 10000));
         setInterimTranscript(interimText);
       };
       instance.onerror = event => {
@@ -137,13 +137,34 @@ export function JobSubmission({
   }, [file]);
 
   function validFile(selected: File) {
-    return (
-      selected.size <= 10 * 1024 * 1024 &&
-      (mode === 'image'
-        ? ['image/png', 'image/jpeg', 'image/webp']
-            .includes(selected.type)
-        : selected.type.startsWith('audio/'))
-    );
+      if (selected.size === 0) return false;
+
+      if (mode === 'image') {
+          return (
+              selected.size <= 5 * 1024 * 1024 &&
+              [
+                  'image/png',
+                  'image/jpeg',
+                  'image/webp'
+              ].includes(selected.type)
+          );
+      }
+
+      if (mode === 'voice') {
+          return (
+              selected.size <= 10 * 1024 * 1024 &&
+              [
+                  'audio/ogg',
+                  'audio/mpeg',
+                  'audio/mp4',
+                  'audio/x-m4a',
+                  'audio/wav',
+                  'audio/x-wav'
+              ].includes(selected.type)
+          );
+      }
+
+      return false;
   }
 
   function selectFile(selected: File | null) {
@@ -169,77 +190,264 @@ export function JobSubmission({
     }
   }
 
-  const tabs: { value: Mode; label: string }[] = [
-    { value: 'text', label: t('Teks', 'Text') },
-    { value: 'image', label: t('Imej', 'Image') },
-    { value: 'voice', label: t('Suara', 'Voice') },
+  const tabs: {
+      value: Mode;
+      label: string;
+      description: string;
+  }[] = [
+      {
+          value: 'text',
+          label: t('Mesej teks', 'Text message'),
+          description: t(
+              'Salin dan tampal',
+              'Copy and paste'
+          ),
+      },
+      {
+          value: 'image',
+          label: t('Tangkapan skrin', 'Screenshot'),
+          description: 'PNG, JPG, WebP',
+      },
+      {
+          value: 'voice',
+          label: t('Rakaman suara', 'Voice note'),
+          description: 'MP3, M4A, WAV, OGG',
+      },
+  ];
+
+  const usesTextInput = mode === 'text' || (mode === 'voice' && voiceInput === 'speak');
+
+  const steps = [
+      t('Tawaran', 'Submit'),
+      t('Semakan', 'Review'),
+      t('Persetujuan', 'Agreement'),
+      t('Pengesahan', 'Confirm'),
   ];
 
   return (
-    <>
-      <small>01 / 04</small>
+      <div className="dj-submission">
 
-      <h1>
-        {t('Semak tawaran kerja', 'Submit job offer')}
-      </h1>
+          <Link
+              className="dj-back-link"
+              to="/dashboard"
+          >
+              <span aria-hidden="true">←</span>
+              {t(
+                  'Kembali ke papan pemuka',
+                  'Back to dashboard'
+              )}
+          </Link>
 
-      <Card>
-        <div className="tabs">
-          {tabs.map(tab => (
-            <button
-              key={tab.value}
-              type="button"
-              className={
-                mode === tab.value ? '' : 'secondary'
-              }
-              aria-pressed={mode === tab.value}
-              onClick={() => {
-                stopListening(true);
-                M(tab.value);
-                removeFile();
-                setDragging(false);
-              }}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+          <ol
+              className="dj-progress"
+              aria-label={t(
+                  'Kemajuan persetujuan',
+                  'Agreement progress'
+              )}
+          >
+              {steps.map((step, index) => (
+                  <li
+                      key={index}
+                      className={
+                          index === 0
+                              ? 'is-current'
+                              : ''
+                      }
+                      aria-current={
+                          index === 0
+                              ? 'step'
+                              : undefined
+                      }
+                  >
+                      <span
+                          className="dj-progress-line"
+                          aria-hidden="true"
+                      />
+
+                      <span>
+                          {index + 1}. {step}
+                      </span>
+                  </li>
+              ))}
+          </ol>
+
+          <div className="dj-submission-heading">
+              <h1>
+                  {t(
+                      'Apakah tawaran kerja anda?',
+                      'What job have you been offered?'
+                  )}
+              </h1>
+
+              <p>
+                  {t(
+                      'Masukkan mesej asal daripada pihak yang menawarkan kerja kepada anda.',
+                      'Add the original message from the person offering you work.'
+                  )}
+              </p>
+          </div>
+
+          <Card>
+
+          <div
+              className="dj-input-modes"
+              role="group"
+              aria-label={t(
+                  'Jenis tawaran',
+                  'Offer input type'
+              )}
+          >
+              {tabs.map(tab => (
+                  <button
+                      key={tab.value}
+                      type="button"
+                      className={`dj-mode-button ${
+                          mode === tab.value
+                              ? 'is-selected'
+                              : ''
+                      }`}
+                      aria-pressed={mode === tab.value}
+                      disabled={a.busy}
+                      onClick={() => {
+                          stopListening(true);
+                          M(tab.value);
+                          removeFile();
+                          setDragging(false);
+                      }}
+                  >
+                      <svg
+                          width="24"
+                          height="24"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.6"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                      >
+                          {tab.value === 'text' ? (
+                              <>
+                                  <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z" />
+                                  <path d="M8 10h8M8 14h5" />
+                              </>
+                          ) : tab.value === 'image' ? (
+                              <>
+                                  <rect
+                                      x="3"
+                                      y="3"
+                                      width="18"
+                                      height="18"
+                                      rx="2"
+                                  />
+                                  <circle
+                                      cx="8.5"
+                                      cy="8.5"
+                                      r="1.5"
+                                  />
+                                  <path d="m21 15-5-5L5 21" />
+                              </>
+                          ) : (
+                              <>
+                                  <rect
+                                      x="9"
+                                      y="2"
+                                      width="6"
+                                      height="12"
+                                      rx="3"
+                                  />
+                                  <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" />
+                              </>
+                          )}
+                      </svg>
+
+                      <strong>{tab.label}</strong>
+
+                      <small>{tab.description}</small>
+
+                  </button>
+              ))}
+          </div>
 
         {mode === 'text' ? (
           <>
             <label>
-              {t(
-                'Mesej WhatsApp / tawaran kerja',
-                'WhatsApp / job message'
-              )}
-
-              <textarea
-                value={text}
-                onChange={e => T(e.target.value)}
-                placeholder={t(
-                  'Tampal tawaran kerja anda...',
-                  'Paste your job offer...'
+                {t(
+                    'Mesej WhatsApp / tawaran kerja',
+                    'WhatsApp / job message'
                 )}
-              />
+
+                <textarea
+                    value={text}
+                    maxLength={10000}
+                    onChange={e => T(e.target.value)}
+                    placeholder={t(
+                        'Tampal tawaran kerja anda...',
+                        'Paste your job offer...'
+                    )}
+                />
+
+                <small className="muted">
+                    {text.length.toLocaleString()} / 10,000
+                </small>
             </label>
 
-            <button
-              className="secondary"
-              onClick={() =>
-                a.run(async () =>
-                  T(await navigator.clipboard.readText())
-                )
-              }
-            >
-              {t('Tampal daripada papan klip', 'Paste clipboard')}
-            </button>
+            <div className="dj-text-actions">
 
-            <button
-              className="secondary"
-              onClick={() => T(sample)}
-            >
-              {t('Gunakan contoh demo', 'Use demo example')}
-            </button>
+                <button
+                    type="button"
+                    className="dj-inline-action"
+                    disabled={a.busy}
+                    onClick={() =>
+                        a.run(async () =>
+                            T(
+                                (await navigator.clipboard.readText())
+                                    .slice(0, 10000)
+                            )
+                        )
+                    }
+                >
+                    <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                    >
+                        <rect
+                            x="8"
+                            y="3"
+                            width="8"
+                            height="4"
+                            rx="1"
+                        />
+                        <path d="M8 5H5v16h14V5h-3" />
+                    </svg>
+
+                    {t(
+                        'Tampal daripada papan klip',
+                        'Paste from clipboard'
+                    )}
+                </button>
+
+                <button
+                    type="button"
+                    className="dj-inline-action"
+                    disabled={a.busy}
+                    onClick={() => T(sample)}
+                >
+                    {t(
+                        'Cuba contoh',
+                        'Try an example'
+                    )}
+                </button>
+
+            </div>
+
           </>
         ) : mode === 'voice' && voiceInput === 'speak' ? (
           <section className="speech-input" aria-labelledby="speech-heading">
@@ -304,10 +512,12 @@ export function JobSubmission({
               <textarea
                 className="speech-transcript"
                 value={text}
+                maxLength={10000}
                 onChange={event => T(event.target.value)}
                 placeholder={t('Transkrip akan dipaparkan di sini. Anda juga boleh menaip atau membetulkannya.', 'Your transcript will appear here. You can also type or edit it.')}
                 aria-label={t('Transkrip boleh disunting', 'Editable transcript')}
               />
+              <small className="muted">{text.length.toLocaleString()} / 10,000</small>
             </label>
 
             <div className="speech-actions">
@@ -366,9 +576,9 @@ export function JobSubmission({
               hidden
               style={{ display: 'none' }}
               accept={
-                mode === 'image'
-                  ? 'image/png,image/jpeg,image/webp'
-                  : 'audio/*'
+                  mode === 'image'
+                      ? 'image/png,image/jpeg,image/webp'
+                      : '.ogg,.mp3,.m4a,.wav'
               }
               onChange={e => {
                 selectFile(e.target.files?.[0] || null);
@@ -455,12 +665,14 @@ export function JobSubmission({
               </button>
 
               <small className="muted">
-                {mode === 'image'
-                  ? 'PNG, JPG, WEBP'
-                  : t('Fail audio', 'Audio files')}
-                {' · '}
-                {t('Maksimum 10 MB', 'Maximum 10 MB')}
-              </small>
+                  {mode === 'image'
+                      ? 'PNG, JPG, WEBP'
+                      : 'OGG, MP3, M4A, WAV'}
+                  {' · '}
+                  {mode === 'image'
+                      ? t('Maksimum 5 MB', 'Maximum 5 MB')
+                      : t('Maksimum 10 MB', 'Maximum 10 MB')}
+              </small>              
 
               {!file && (
                 <small className="muted">
@@ -474,10 +686,17 @@ export function JobSubmission({
 
             {fileError && (
               <p className="alert" role="alert">
-                {t(
-                  'Pilih fail yang disokong dengan saiz maksimum 10 MB.',
-                  'Select a supported file up to 10 MB.'
-                )}
+              {mode === 'image'
+                  ? t(
+                      'Pilih imej PNG, JPG atau WEBP sehingga 5 MB.',
+                      'Select a PNG, JPG or WEBP image up to 5 MB.'
+                  )
+                  : t(
+                      'Pilih audio OGG, MP3, M4A atau WAV sehingga 10 MB.',
+                      'Select OGG, MP3, M4A or WAV audio up to 10 MB.'
+                  )
+              }
+                
               </p>
             )}
 
@@ -539,61 +758,87 @@ export function JobSubmission({
           </div>
         )}
 
-        <p className="muted">
-          {t(
-            'Padam nombor kad pengenalan, kod OTP dan maklumat perbankan sebelum menghantar tawaran.',
-            'Remove IC numbers, OTPs and banking details before submission.'
-          )}
-        </p>
+        <div className="dj-privacy-note">
+
+            <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+            >
+                <rect
+                    x="5"
+                    y="10"
+                    width="14"
+                    height="11"
+                    rx="2"
+                />
+                <path d="M8 10V6a4 4 0 0 1 8 0v4" />
+            </svg>
+
+            <div>
+                <strong>
+                    {t(
+                        'Jaga maklumat peribadi anda',
+                        'Protect your personal information'
+                    )}
+                </strong>
+
+                <p>
+                    {t(
+                        'Padam nombor kad pengenalan, kod OTP dan maklumat perbankan sebelum menghantar tawaran.',
+                        'Remove IC numbers, OTPs and banking details before submission.'
+                    )}
+                </p>
+            </div>
+
+        </div>
 
         <button
-          disabled={
-            a.busy ||
-            (mode === 'text'
-              ? !text.trim()
-              : mode === 'voice' && voiceInput === 'speak'
-                ? !text.trim()
-                : !file || !!fileError)
-          }
-          onClick={() =>
-            a.run(async () => {
-              if (mode === 'text' && !text.trim()) {
-                throw Error(
-                  t(
-                    'Masukkan mesej tawaran kerja.',
-                    'Enter a job message.'
-                  )
-                );
-              }
-
-              if (
-                (mode === 'image' || (mode === 'voice' && voiceInput === 'upload')) &&
-                (!file || !validFile(file))
-              ) {
-                throw Error(
-                  t(
-                    'Pilih fail yang disokong dengan saiz maksimum 10 MB.',
-                    'Select a supported file up to 10 MB.'
-                  )
-                );
-              }
-
-              onJob(await api.analyse(
-                text,
-                mode === 'text' || (mode === 'voice' && voiceInput === 'speak') ? null : file
-              ));
-
-              nav('/jobs/review');
-            })
-          }
+            type="button"
+            className="dj-submit-button"
+            disabled={
+                a.busy ||
+                listening ||
+                (usesTextInput
+                    ? !text.trim() || text.length > 10000
+                    : !file || !!fileError)
+            }
+            onClick={() =>
+                a.run(async () => {
+                    if (usesTextInput && !text.trim()) {
+                        throw Error(t('Masukkan mesej tawaran kerja.', 'Enter a job message.'));
+                    }
+                    if (usesTextInput && text.length > 10000) {
+                        throw Error(t('Mesej tidak boleh melebihi 10,000 aksara.', 'Message must not exceed 10,000 characters.'));
+                    }
+                    if (!usesTextInput && (!file || !validFile(file))) {
+                        throw Error(
+                            mode === 'image'
+                                ? t('Pilih imej PNG, JPG atau WEBP sehingga 5 MB.', 'Select a PNG, JPG or WEBP image up to 5 MB.')
+                                : t('Pilih audio OGG, MP3, M4A atau WAV sehingga 10 MB.', 'Select OGG, MP3, M4A or WAV audio up to 10 MB.')
+                        );
+                    }
+                    onJob(await api.analyse(text, usesTextInput ? null : file));
+                    nav('/jobs/review');
+                })
+            }
         >
-          {a.busy
-            ? t('Sedang menganalisis...', 'Analysing...')
-            : t('Analisis tawaran', 'Analyse offer') + ' →'}
+            <span>
+                {a.busy
+                    ? t('Sedang menganalisis...', 'Analysing your offer...')
+                    : t('Semak tawaran saya', 'Review my offer')}
+            </span>
+            {!a.busy && <span aria-hidden="true">→</span>}
         </button>
 
         <Feedback a={a} />
       </Card>
-    </>
+    </div>
   );
 }

@@ -84,19 +84,20 @@ export function AgreementDetail() {
 
             <button
               disabled={
-                a.busy ||
-                ![
-                  'draft',
-                  'revision_pending',
-                  'awaiting_confirmation'
-                ].includes(record.status)
-              }
+                  a.busy ||
+                  ![
+                      'draft',
+                      'revision_pending'
+                  ].includes(record.status)
+              }              
+
               onClick={() =>
                 a.run(async () => {
                   const r = await api.link(id);
 
                   L(
-                    `${location.origin}/confirm/${r.token}`
+                      r.confirm_url ||
+                      `${window.location.origin}/confirm/${r.token}`
                   );
 
                   S(await api.detail(id));
@@ -122,12 +123,25 @@ export function AgreementDetail() {
 
                 <Copy value={link} />
 
-                <Link to={new URL(link).pathname}>
-                  {t(
-                    'Buka halaman pengesahan',
-                    'Open confirmation page'
-                  )}
-                </Link>
+                {demo ? (
+                    <Link to={new URL(link).pathname}>
+                        {t(
+                            'Buka halaman pengesahan',
+                            'Open confirmation page'
+                        )}
+                    </Link>
+                ) : (
+                    <a
+                        href={link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        {t(
+                            'Buka halaman pengesahan',
+                            'Open confirmation page'
+                        )}
+                    </a>
+                )}
 
                 {demo && (
                   <p>
@@ -140,6 +154,32 @@ export function AgreementDetail() {
               </>
             )}
 
+            {record.status === 'awaiting_confirmation' && (
+                <>
+                    <p className="muted">
+                        {t(
+                            'Menunggu pihak pengupah menyemak persetujuan.',
+                            'Waiting for the hiring party to review the agreement.'
+                        )}
+                    </p>
+
+                    <button
+                        className="secondary"
+                        disabled={a.busy}
+                        onClick={() =>
+                            a.run(async () => {
+                                S(await api.detail(id));
+                            })
+                        }
+                    >
+                        {t(
+                            'Muat semula status',
+                            'Refresh status'
+                        )}
+                    </button>
+                </>
+            )}
+            
             {record.confirmation && (
               <p>
                 {record.confirmation.method === 'demo platform'

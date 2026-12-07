@@ -1,52 +1,72 @@
-import { diff, type Version, type Comparison } from '../model';
+import {
+    keys,
+    type Comparison
+} from '../model';
 import { useUI } from '../context/AppContext';
 
 export function AgreementComparison({
-  base,
-  comparison,
+    comparison
 }: {
-  base: Version;
-  comparison: Comparison;
+    comparison: Comparison;
 }) {
-  const { t, label } = useUI();
+    const { t, label, lang } = useUI();
 
-  return (
-    <>
-      {diff(base.terms, comparison.proposed_terms).map(k => (
-        <div key={k}>
-          <h3>
-            {label(k)}
-          </h3>
+    return (
+        <>
+            {comparison.changes.map((change, index) => {
+                const field =
+                    change.field === 'additional_terms'
+                        ? 'additional_obligations'
+                        : change.field;
 
-          <div className="grid">
-            <div className="old">
-              <small>
-                {t(
-                  'Terma asal yang disahkan',
-                  'Confirmed original'
-                )}
-              </small>
+                const key = keys.find(
+                    k => k === field
+                );
 
-              <p>
-                {base.terms[k] || '—'}
-              </p>
-            </div>
+                return (
+                    <div key={`${field}-${index}`}>
+                        <h3>
+                            {key
+                                ? label(key)
+                                : field.replaceAll('_', ' ')}
+                        </h3>
 
-            <div className="new">
-              <small>
-                {t(
-                  'Perubahan yang dicadangkan',
-                  'Proposed change'
-                )}
-              </small>
+                        <div className="grid">
+                            <div className="old">
+                                <small>
+                                    {t(
+                                        'Terma asal yang disahkan',
+                                        'Confirmed original'
+                                    )}
+                                </small>
 
-              <p>
-                {comparison.proposed_terms[k] || '—'}
-              </p>
-            </div>
-          </div>
-        </div>
-      ))}
-    </>
-  );
+                                <p>
+                                    {change.old ?? '—'}
+                                </p>
+                            </div>
+
+                            <div className="new">
+                                <small>
+                                    {t(
+                                        'Perubahan yang dicadangkan',
+                                        'Proposed change'
+                                    )}
+                                </small>
+
+                                <p>
+                                    {change.new ?? '—'}
+                                </p>
+                            </div>
+                        </div>
+
+                        <p className="muted">
+                            {lang === 'ms'
+                                ? change.explanation_bm
+                                : change.explanation_en}
+                        </p>
+                    </div>
+                );
+            })}
+        </>
+    );
 }

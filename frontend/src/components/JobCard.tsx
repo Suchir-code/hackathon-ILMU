@@ -24,6 +24,21 @@ export function JobCard({ x }: { x: Agreement }) {
       <Link to={`/agreements/${x.id}`}>
         {t('Lihat persetujuan', 'View agreement')} →
       </Link>
+
+      {x.latest_confirmed_version_id &&
+          x.status !== 'cancelled' && (
+              <p>
+                  <Link
+                      to={`/agreements/${x.id}/payments`}
+                  >
+                      {t(
+                          'Jejak bayaran',
+                          'Track payment'
+                      )} →
+                  </Link>
+              </p>
+          )}
+
     </Card>
   );
 }
