@@ -14,14 +14,23 @@ from typing import Optional
 
 from app.services import relative_dates
 
-_AMOUNT = re.compile(r"\bRM\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?(?!\d)", re.I)
+# "RM120", "RM 1,800.50", "120 ringgit"
+_AMOUNT = re.compile(
+    r"\bRM\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?(?!\d)"
+    r"|(?<![\d.])(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?\s*ringgit\b",
+    re.I,
+)
+# "Bayar hari sama": the payment is due on the work date.
+_SAME_DAY_PAY = re.compile(
+    r"\b(?:(?:pada\s+)?hari\s+(?:yang\s+)?sama|same\s+day|on\s+the\s+spot|on\s+the\s+day)\b", re.I
+)
 # Money the worker is asked to pay, not their pay.
 _NOT_PAY = re.compile(
     r"\b(?:deposit|fee|yuran|modal|caj|charge|top\s?up|beli|buy|denda|pinjam|loan)\b", re.I
 )
 _UNITS = [
     ("hour", r"sejam|se\s?jam|per\s?(?:hour|hr|jam)|an\s+hour|/\s?(?:hr|hour|jam)|hourly"),
-    ("day", r"sehari|se\s?hari|per\s?day|a\s+day|/\s?day|daily|setiap\s+hari"),
+    ("day", r"sehari|se\s?hari|per\s?(?:day|hari)|a\s+day|/\s?(?:day|hari)|daily|setiap\s+hari"),
     ("week", r"seminggu|per\s?week|a\s+week|/\s?week|weekly"),
     ("month", r"sebulan|per\s?month|a\s+month|/\s?month|monthly"),
     ("job", r"per\s+(?:job|trip|task)|setiap\s+(?:trip|job)|satu\s+job"),
@@ -45,7 +54,11 @@ def _amount(text: str) -> tuple[Optional[Decimal], Optional[str], Optional[re.Ma
         return None, None, None
     matches = list(_AMOUNT.finditer(text))
     values = {
-        Decimal(m.group(1).replace(",", "") + "." + (m.group(2) or "0").ljust(2, "0"))
+        Decimal(
+            (m.group(1) or m.group(3)).replace(",", "")
+            + "."
+            + (m.group(2) or m.group(4) or "0").ljust(2, "0")
+        )
         for m in matches
     }
     if len(values) != 1:
@@ -123,6 +136,16 @@ def may_change_terms(text: str) -> bool:
     return bool(re.search(r"\d", text) or _TERM_WORDS.search(text))
 
 
+def pays_same_day(text: str) -> bool:
+    """True when the message says payment is made on the day of the work."""
+    return bool(_SAME_DAY_PAY.search(text))
+
+
+def mentions_duration(text: str) -> bool:
+    """True when the message states a length of time, e.g. "8 jam", "4 hours"."""
+    return bool(re.search(r"\d+(?:\.\d+)?\s*(?:jam|hours?|hrs?)\b", text, re.I))
+
+
 def read(text: str, today: Optional[date] = None) -> dict:
     """JobFields values (and their quotes) that the text states clearly."""
     values: dict = {}
@@ -141,6 +164,8 @@ def read(text: str, today: Optional[date] = None) -> dict:
         work_date = relative_dates.resolve(text, today)
         if work_date is not None:
             values["work_date"] = work_date
+            if pays_same_day(text):
+                values["payment_deadline"] = work_date
     method, match = _method(text)
     if method:
         values["payment_method"] = method
