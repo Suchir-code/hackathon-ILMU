@@ -1315,3 +1315,351 @@ footer {
     flex-direction: column;
   }
 }
+
+/* ========================================
+   Dah Janji — Refined Design System
+   ======================================== */
+
+:root {
+  --brand-dark: #183f32;
+  --brand-primary: #287456;
+  --brand-hover: #205e46;
+  --page-background: #f7f6f0;
+  --surface: #ffffff;
+  --text-primary: #242824;
+  --text-secondary: #626b63;
+  --border-default: #dfe3dc;
+
+  --radius-small: 6px;
+  --radius-medium: 8px;
+  --radius-large: 12px;
+
+  font-family: Inter, system-ui, sans-serif;
+  color: var(--text-primary);
+  background: var(--page-background);
+  font-size: 16px;
+}
+
+body {
+  background: var(--page-background);
+  -webkit-font-smoothing: antialiased;
+}
+
+main {
+  max-width: 1168px;
+  padding: 40px 24px;
+}
+
+
+/* Typography */
+
+h1,
+h2,
+h3 {
+  color: var(--text-primary);
+}
+
+h1 {
+  font-size: clamp(28px, 3.5vw, 40px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+h3 {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+p {
+  line-height: 1.65;
+}
+
+.muted,
+small,
+dt {
+  color: var(--text-secondary);
+}
+
+.eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+
+
+/* Navigation */
+
+header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.brand {
+  color: var(--brand-dark);
+  font-weight: 750;
+  letter-spacing: -0.045em;
+}
+
+a {
+  color: var(--brand-primary);
+  font-weight: 550;
+}
+
+
+/* Cards and containers */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-large);
+  padding: 24px;
+  box-shadow: none;
+}
+
+.grid {
+  gap: 20px;
+}
+
+.layout {
+  gap: 24px;
+}
+
+
+/* Buttons */
+
+button,
+.button {
+  background: var(--brand-dark);
+  color: white;
+  border-radius: var(--radius-medium);
+  padding: 11px 18px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+button:not(:disabled):hover,
+.button:hover {
+  background: var(--brand-hover);
+  text-decoration: none;
+}
+
+.secondary {
+  background: var(--surface);
+  color: var(--brand-dark);
+  border: 1px solid var(--border-default);
+}
+
+button.secondary:not(:disabled):hover,
+.button.secondary:hover {
+  background: #eef1eb;
+  color: var(--brand-dark);
+  border-color: #a9b8ad;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+
+/* Form elements */
+
+label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+input,
+textarea,
+select {
+  background: var(--surface);
+  color: var(--text-primary);
+  border: 1px solid #cbd3cb;
+  border-radius: var(--radius-medium);
+  padding: 12px;
+  font-size: 15px;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--brand-primary);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #767e76;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 3px;
+}
+
+
+/* Status indicators */
+
+.pill {
+  border-radius: var(--radius-small);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+}
+
+.missing {
+  border-radius: 4px;
+}
+
+
+/* Hero sections */
+
+.hero {
+  background: var(--brand-dark);
+  border-radius: var(--radius-large);
+}
+
+.hero h1,
+.hero h2,
+.hero h3 {
+  color: white;
+}
+
+.hero .card h1,
+.hero .card h2,
+.hero .card h3 {
+  color: var(--text-primary);
+}
+
+.hero .button {
+  background: white;
+  color: var(--brand-dark);
+}
+
+.hero .button:hover {
+  background: #e7eee7;
+  color: var(--brand-dark);
+}
+
+.landing-hero {
+  background: var(--brand-dark);
+  border-radius: var(--radius-large);
+}
+
+.landing-hero h1 {
+  color: white;
+  font-weight: 750;
+  letter-spacing: -0.045em;
+}
+
+.hero-highlight {
+  color: #b8ddc4;
+}
+
+.hero-tag {
+  border-radius: var(--radius-small);
+}
+
+.hero-actions .hero-primary {
+  border-radius: var(--radius-medium);
+}
+
+.hero-actions .hero-primary:hover {
+  transform: none;
+}
+
+.offer-preview {
+  border-radius: var(--radius-large);
+  box-shadow: none;
+}
+
+.offer-preview h1,
+.offer-preview h2,
+.offer-preview h3 {
+  color: var(--text-primary);
+}
+
+
+/* Landing page feature sections */
+
+.landing-features .card {
+  border-radius: var(--radius-large);
+  box-shadow: none;
+  transition: border-color 0.15s ease;
+}
+
+.landing-features .card:hover {
+  transform: none;
+  box-shadow: none;
+  border-color: #a9b8ad;
+}
+
+.feature-icon {
+  border-radius: var(--radius-medium);
+}
+
+.how-it-works {
+  background: #edf0e9;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-large);
+}
+
+.landing-cta {
+  border-radius: var(--radius-large);
+}
+
+
+/* Footer */
+
+.site-footer {
+  background: var(--surface);
+  border-top: 1px solid var(--border-default);
+}
+
+.footer-logo {
+  color: var(--brand-dark);
+}
+
+
+/* Mobile layout */
+
+@media (max-width: 720px) {
+  main {
+    padding: 24px 16px;
+  }
+
+  h1 {
+    font-size: 30px;
+  }
+
+  h2 {
+    font-size: 20px;
+  }
+
+  .card {
+    padding: 18px;
+  }
+
+  .hero,
+  .landing-hero {
+    border-radius: var(--radius-large);
+    padding: 24px;
+  }
+
+  .grid,
+  .layout {
+    gap: 16px;
+  }
+}
