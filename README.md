@@ -49,6 +49,7 @@ depend on it. See [docs/integrations.md](docs/integrations.md).
 ## Privacy and safety
 
 - Personal identifiers such as IC and bank account numbers are masked before text is stored or sent to the AI.
+- Phone numbers and email addresses are also hidden from the AI when it reads a message.
 - Supabase row-level security and backend user checks keep each worker's agreements private.
 - Confirmed agreement versions are locked; changes create a new version that needs confirmation again.
 - If the AI is unavailable, the app returns a clear error instead of made-up results.

@@ -40,6 +40,7 @@ from fastapi import HTTPException
 
 from app.core.config import get_settings
 from app.schemas.job import JobFields
+from app.services.masking import mask_contacts
 
 logger = logging.getLogger("dahjanji.ai")
 
@@ -216,6 +217,8 @@ def extract(text: str, today: Optional[str] = None) -> JobFields:
 
         return mock_extract(text)
 
+    text = mask_contacts(text)  # the AI does not need contact details
+
     def _call():
         provider = get_provider()
         return provider.extract_job_information(text, today)
@@ -244,6 +247,8 @@ def extract_proposed_changes(
         from app.services.extract import mock_extract
 
         return mock_extract(text)
+
+    text = mask_contacts(text)  # the AI does not need contact details
 
     def _call():
         import ai_engine
