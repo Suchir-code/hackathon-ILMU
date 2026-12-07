@@ -3,7 +3,9 @@
 
 Order is load-bearing:
   1. mask_sensitive() — only masked text is stored or extracted
-  2. extract_job_information() — if the AI fails, nothing is saved
+  2. extract_job_information() — if the AI fails, nothing is saved, unless
+     our own checks found warning signs: those are still shown, with empty
+     job details (never guessed ones)
   3. compute_missing_fields()
   4. assess_risk() on the masked text
   5. persist job_submissions + risk_assessments
@@ -15,6 +17,8 @@ source_type must be one of the job_submissions check values
 import logging
 from typing import Optional
 from uuid import UUID
+
+from fastapi import HTTPException
 
 from app.repositories import jobs as jobs_repo
 from app.repositories import risk as risk_repo
@@ -54,7 +58,7 @@ def analyse_and_store(
     app.services.job_pipeline.extract_job_information.
 
     Raises HTTPException (422/503/502) from the AI adapter when extraction
-    fails; callers can rely on nothing being saved in that case.
+    fails and no warning signs were found; nothing is saved in that case.
     """
     if source_type not in VALID_SOURCE_TYPES:
         raise ValueError(f"Invalid source_type: {source_type}")
@@ -62,16 +66,27 @@ def analyse_and_store(
         masked = mask_sensitive(text)
 
     extractor = extract_fn or _extract_with_today
-    fields: JobFields = extractor(masked)
+    processing_status = "extracted"
+    try:
+        fields: JobFields = extractor(masked)
+        risk: RiskAssessment = assess_risk(masked)
+    except HTTPException as exc:
+        # Our warning-sign checks do not need the AI. If they fire, a scam
+        # warning matters more than the missing details, so still show it.
+        risk = assess_risk(masked)
+        if exc.status_code not in (502, 503) or not risk.indicators:
+            raise
+        logger.warning("job_saved_without_ai status=%s", exc.status_code)
+        fields = JobFields()
+        processing_status = "failed"
     missing = compute_missing_fields(fields)
-    risk: RiskAssessment = assess_risk(masked)
 
     submission = jobs_repo.create_submission(
         user_id=user_id,
         source_type=source_type,
         normalised_text=masked,
         extracted_fields=fields.model_dump(mode="json"),
-        processing_status="extracted",
+        processing_status=processing_status,
     )
     risk_repo.create_assessment(
         submission_id=UUID(submission["id"]),
