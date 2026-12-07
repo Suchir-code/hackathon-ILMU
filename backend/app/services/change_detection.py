@@ -129,6 +129,12 @@ def _explain(
 ) -> tuple[str, str]:
     """(BM, EN) explanations built from the actual old/new values only."""
     label_bm, label_en = _field_label(field)
+    if old is None:
+        new_s = _format(field, new)
+        return (
+            f"{label_bm.capitalize()} ditetapkan: {new_s} (sebelum ini tidak dinyatakan)",
+            f"{label_en.capitalize()} set to {new_s} (not stated before)",
+        )
     old_s, new_s = _format(field, old), _format(field, new)
 
     if change_type in ("payment_decrease", "payment_increase"):

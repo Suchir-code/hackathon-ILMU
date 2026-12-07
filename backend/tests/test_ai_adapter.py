@@ -396,3 +396,20 @@ def test_provider_error_logs_type_and_status_only(monkeypatch, caplog):
 
     assert "ai_provider_error type=ProviderError upstream_status=404" in caplog.text
     assert "secret-detail" not in caplog.text
+
+
+def test_rejected_ai_reply_logs_stage_and_codes(monkeypatch, caplog):
+    class _Rejected(ProviderError):
+        failure_stage = "response_schema_validation"
+        validation_codes = ("pydantic_validation",)
+
+    class _Provider:
+        def extract_job_information(self, text, today=None):
+            raise _Rejected("bad reply")
+
+    adapter = _adapter_with_provider(monkeypatch, _Provider())
+    with caplog.at_level("WARNING"), pytest.raises(HTTPException):
+        adapter.extract("job text")
+
+    expected = "ai_rejected_reply stage=response_schema_validation codes=pydantic_validation"
+    assert expected in caplog.text

@@ -130,6 +130,13 @@ def _map_ai_error(exc: Exception) -> HTTPException:
         type(exc).__name__,
         _upstream_status_of(exc),
     )
+    # failure_stage and validation_codes are fixed labels set by ai_engine.
+    if getattr(exc, "failure_stage", None):
+        logger.warning(
+            "ai_rejected_reply stage=%s codes=%s",
+            exc.failure_stage,
+            ",".join(getattr(exc, "validation_codes", None) or ()) or "none",
+        )
     return HTTPException(status_code=503, detail=SERVICE_UNAVAILABLE_DETAIL)
 
 
@@ -278,7 +285,10 @@ def generate_message(
             return ai_engine.generate_negotiation_message(
                 fields, intention or "", language, require_real=True
             )
-        return ai_engine.generate_clarification(fields, missing_fields, language, require_real=True)
+        # Ask only about missing_fields: the extractor often lists empty optional
+        # fields as uncertain, and the model would ask about all of them.
+        asked = fields.model_copy(update={"uncertain_fields": []})
+        return ai_engine.generate_clarification(asked, missing_fields, language, require_real=True)
 
     result = _call_ai_engine(_call)
     # Validate the output: non-empty string, sensible length, no JSON or
