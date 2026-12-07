@@ -3,11 +3,16 @@
 An AI assistant that helps workers keep a clear record of what was promised for a job.
 Built by Chicken Developers for the ILMUcode Jom Bina Hackathon 2026.
 
+## The problem
+
+Part-timers and freelancers in Malaysia often agree on jobs over WhatsApp or by voice. When the pay, hours or payment date change later, or payment is late, there is no clear record of what was promised. Dah Janji turns those chats into a confirmed agreement, flags what is missing or suspicious, and tracks every later change.
+
 ## Live
 
 | | Link |
 |---|---|
 | Web app | https://dahjanji.vercel.app |
+| Demo video | _coming soon_ |
 | API docs | https://dahjanji-backend.onrender.com/docs |
 | Health check | https://dahjanji-backend.onrender.com/api/v1/health |
 
@@ -24,6 +29,19 @@ ILMU extracts job details from messages, understands which terms a later message
 
 WhatsApp: the webhook is built, but the web app is the supported way to use Dah Janji and does not
 depend on it. See [docs/integrations.md](docs/integrations.md).
+
+## Built with ILMU
+
+- **Developed with ILMUcode** (ILMU-GLM-5.3): the backend and AI engine were written and refactored with ILMUcode.
+- **Powered by the ILMU API** (ilmu-mini-v3.3): the live app uses ILMU to extract job details from Malay, English and Manglish chats, understand which terms a later message proposes to change, and draft clarification and negotiation messages.
+
+## Privacy and safety
+
+- Personal identifiers such as IC and bank account numbers are masked before text is stored or sent to the AI.
+- Supabase row-level security and backend user checks keep each worker's agreements private.
+- Confirmed agreement versions are locked; changes create a new version that needs confirmation again.
+- If the AI is unavailable, the app returns a clear error instead of made-up results.
+- Legal information shows only content verified against official sources, with a general-information disclaimer.
 
 ## Repository
 
@@ -44,6 +62,13 @@ cp .env.example .env            # fill in values
 docker compose up --build       # backend on http://localhost:8000
 cd frontend && npm ci && npm run dev
 ```
+
+## Known limitations
+
+- The backend runs on a free Render instance, so the first request after a quiet period can take up to a minute.
+- Email confirmation is turned off for the hackathon so reviewers can sign in immediately. In production it would be on, with a custom SMTP provider.
+- WhatsApp ingestion is built, but the web app is the supported way to use Dah Janji.
+- Legal information is general guidance, not legal advice.
 
 ## Team
 
