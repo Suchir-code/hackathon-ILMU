@@ -1,3 +1,5 @@
+> Historical record from Phase 2. Superseded by docs/implementation-notes.md and docs/api-contract.md; most open items below have since been resolved.
+
 # AI Engine Foundation — Backend Findings
 
 Inspection baseline: latest locally available `origin/backend` commit `7059a15` (`chore(repo): align directory structure with SRS`) during Phase 2 review. No backend-owned files were modified.

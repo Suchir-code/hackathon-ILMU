@@ -114,7 +114,7 @@ def test_analyse_change_detects_payment_decrease(authed):
     confirmed = _version_row(agreement_id)
     with (
         patch("app.api.changes.agreements_repo") as mock_agreements,
-        patch("app.api.changes.extract_job_information") as mock_extract,
+        patch("app.api.changes.extract_proposed_changes") as mock_extract,
     ):
         mock_agreements.get_agreement_for_user.return_value = _agreement_row(
             agreement_id, confirmed_version=confirmed
@@ -152,7 +152,7 @@ def test_analyse_change_masks_text_before_extraction(authed):
     text_with_ic = "IC saya 990101-14-5678. Bayaran jadi RM120 sehari."
     with (
         patch("app.api.changes.agreements_repo") as mock_agreements,
-        patch("app.api.changes.extract_job_information") as mock_extract,
+        patch("app.api.changes.extract_proposed_changes") as mock_extract,
     ):
         mock_agreements.get_agreement_for_user.return_value = _agreement_row(
             agreement_id, confirmed_version=confirmed
@@ -165,9 +165,11 @@ def test_analyse_change_masks_text_before_extraction(authed):
             headers=_auth_header(),
             json={"text": text_with_ic},
         )
-    extracted_arg = mock_extract.call_args.args[0]
+    # New signature: extract_proposed_changes(confirmed, masked, today=...)
+    confirmed_arg, extracted_arg = mock_extract.call_args.args
     assert "990101" not in extracted_arg
     assert "[IC]" in extracted_arg
+    assert confirmed_arg.job_title == "Event crew"  # baseline from our DB
     assert mock_extract.call_args.kwargs.get("today")  # reference date passed
 
 
@@ -176,7 +178,7 @@ def test_analyse_no_change_saves_nothing(authed):
     confirmed = _version_row(agreement_id)
     with (
         patch("app.api.changes.agreements_repo") as mock_agreements,
-        patch("app.api.changes.extract_job_information") as mock_extract,
+        patch("app.api.changes.extract_proposed_changes") as mock_extract,
     ):
         mock_agreements.get_agreement_for_user.return_value = _agreement_row(
             agreement_id, confirmed_version=confirmed
@@ -439,7 +441,7 @@ def test_second_change_while_revision_pending_succeeds(authed):
     confirmed = _version_row(agreement_id)
     with (
         patch("app.api.changes.agreements_repo") as mock_agreements,
-        patch("app.api.changes.extract_job_information") as mock_extract,
+        patch("app.api.changes.extract_proposed_changes") as mock_extract,
     ):
         mock_agreements.get_agreement_for_user.return_value = _agreement_row(
             agreement_id, status="revision_pending", confirmed_version=confirmed
@@ -469,7 +471,7 @@ def test_invalid_status_saves_nothing(authed):
     confirmed = _version_row(agreement_id)
     with (
         patch("app.api.changes.agreements_repo") as mock_agreements,
-        patch("app.api.changes.extract_job_information") as mock_extract,
+        patch("app.api.changes.extract_proposed_changes") as mock_extract,
     ):
         mock_agreements.get_agreement_for_user.return_value = _agreement_row(
             agreement_id, status="cancelled", confirmed_version=confirmed

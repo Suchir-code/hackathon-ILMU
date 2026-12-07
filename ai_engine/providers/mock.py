@@ -54,7 +54,9 @@ class MockAIProvider(AIProvider):
         """Return a deterministic, input-aware offline message suggestion."""
         request = MessageGenerationRequest.model_validate(request)
         if request.kind == "clarification":
-            labels = ", ".join(request.missing_fields)
+            labels = ", ".join(
+                _field_label(field, request.language) for field in request.missing_fields
+            )
             if request.language == "en":
                 return f"Hello, could you please confirm: {labels}? Thank you."
             if request.language == "manglish":
@@ -71,3 +73,17 @@ class MockAIProvider(AIProvider):
         if request.language == "manglish":
             return f"Hi bos, boleh kita discuss permintaan ni: {request.intention}? Thanks."
         return f"Bos, boleh kita bincangkan permintaan ini: {request.intention}? Terima kasih."
+
+
+def _field_label(field: str, language: str) -> str:
+    labels = {
+        "start_time": {"en": "start time", "ms": "waktu mula", "manglish": "start time"},
+        "end_time": {"en": "end time", "ms": "waktu tamat", "manglish": "end time"},
+        "payment_deadline": {
+            "en": "payment deadline",
+            "ms": "tarikh bayaran",
+            "manglish": "payment deadline",
+        },
+        "work_location": {"en": "work location", "ms": "lokasi kerja", "manglish": "work location"},
+    }
+    return labels.get(field, {}).get(language, field.replace("_", " "))

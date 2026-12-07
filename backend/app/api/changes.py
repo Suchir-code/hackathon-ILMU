@@ -1,11 +1,12 @@
 """Agreement change detection and revisions (SRS 9.2, FR-032 to FR-038,
 E2E-007 to E2E-011).
 
-POST /agreements/{id}/changes/analyse: extract the new message's fields via
-the AI adapter (TODO: switch to ai_engine's extract_proposed_changes when it
-ships) and compare against the latest CONFIRMED version. Only fields the new
-extraction actually filled participate — omitted or repeated terms are never
-changes (E2E-009).
+POST /agreements/{id}/changes/analyse: the AI (ai_engine's
+extract_proposed_changes) understands WHICH fields the message proposes and
+resolves relative edits ("tambah 1 jam") to absolute values; the backend's
+deterministic comparator then decides what actually changed, by how much,
+and how it's classified. Only fields the message actually states participate
+— omitted or repeated terms are never changes (E2E-009).
 
 POST /agreements/{id}/revisions: the worker accepts or rejects one detected
 change. Accept creates version N+1 (latest confirmed + accepted new values,
@@ -33,9 +34,8 @@ from app.schemas.changes import (
 )
 from app.schemas.job import AgreementStatus, JobFields
 from app.services.agreement_status import InvalidTransition, validate_transition
-from app.services.ai_adapter import today_kuala_lumpur
+from app.services.ai_adapter import extract_proposed_changes, today_kuala_lumpur
 from app.services.change_detection import detect_changes
-from app.services.extract import extract_job_information
 from app.services.masking import mask_sensitive
 
 logger = logging.getLogger("dahjanji.changes")
@@ -127,11 +127,14 @@ def analyse_changes(
     if not text:
         raise HTTPException(status_code=422, detail="Text must not be empty.")
     masked = mask_sensitive(text)
-    # TODO: switch to ai_engine's extract_proposed_changes(confirmed, text)
-    # when it ships; the comparison below stays the same.
-    new_fields = extract_job_information(masked, today=today_kuala_lumpur())
+    # The AI understands WHICH fields the message proposes (ai_engine
+    # resolves relative edits like "tambah 1 jam" to absolute values first);
+    # the deterministic comparison below remains the single source of truth
+    # for what actually changed, by how much, and how it's classified.
+    # AI failure raises here, before any repository call — nothing is saved.
+    proposed_fields = extract_proposed_changes(confirmed_fields, masked, today=today_kuala_lumpur())
 
-    changes = detect_changes(confirmed_fields, new_fields)
+    changes = detect_changes(confirmed_fields, proposed_fields)
     if not changes:
         logger.info("changes_analysed agreement_id=%s changes=0", agreement_id)
         return AnalyseChangesResponse(change_id=None, changes=[], message=_NO_CHANGES_MESSAGE)

@@ -381,3 +381,18 @@ def test_get_provider_passes_require_real(monkeypatch):
     built = ai_adapter.get_provider()
     assert built is provider
     assert seen == {"require_real": True}
+
+
+def test_provider_error_logs_type_and_status_only(monkeypatch, caplog):
+    """A 503 must be diagnosable from the logs without echoing the message."""
+
+    class _Rejecting:
+        def extract_job_information(self, text, today=None):
+            raise ProviderError("ILMU request failed with HTTP 404. secret-detail")
+
+    ai_adapter = _adapter_with_provider(monkeypatch, _Rejecting())
+    with caplog.at_level("WARNING"), pytest.raises(HTTPException):
+        ai_adapter.extract("Upah RM85")
+
+    assert "ai_provider_error type=ProviderError upstream_status=404" in caplog.text
+    assert "secret-detail" not in caplog.text
