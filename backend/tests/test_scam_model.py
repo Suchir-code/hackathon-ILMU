@@ -23,6 +23,15 @@ def test_rule_hits_are_not_duplicated_by_the_model():
     assert "possible_scam_pattern" not in [i.type for i in result.indicators]
 
 
+def test_chat_shorthand_reads_like_full_words():
+    short = scam_probability("sy cari org nk kerja online, x perlu pengalaman, dpt rm300 sehari")
+    full = scam_probability(
+        "saya cari orang nak kerja online, tak perlu pengalaman, dapat rm300 sehari"
+    )
+    assert short == full
+    assert short >= THRESHOLD
+
+
 def test_too_little_text_is_not_judged():
     assert scam_probability("join now") < THRESHOLD
     assert scam_probability("") == 0.0
