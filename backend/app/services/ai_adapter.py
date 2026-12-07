@@ -243,11 +243,20 @@ def extract(text: str, today: Optional[str] = None) -> JobFields:
     return result
 
 
-_FILLABLE = ("job_title", "work_location", "hiring_party", "worker_name", "work_date")
+_FILLABLE = (
+    "job_title",
+    "work_location",
+    "hiring_party",
+    "worker_name",
+    "work_date",
+    "working_duration",
+    "benefits",
+    "responsibilities",
+)
 
 
 def _fill_blanks(fields: JobFields, own: dict) -> JobFields:
-    """Use our own reader's title, place, names and clear date where the AI gave none."""
+    """Use our own reader's values where the AI gave none (never replaces the AI's)."""
     updates = {n: own[n] for n in _FILLABLE if own.get(n) and getattr(fields, n) is None}
     if not updates:
         return fields
@@ -256,7 +265,7 @@ def _fill_blanks(fields: JobFields, own: dict) -> JobFields:
     return fields.model_copy(update={**updates, "source_quotes": quotes})
 
 
-_CLEAR_FIELDS =("payment_amount", "payment_unit", "start_time", "end_time", "payment_method")
+_CLEAR_FIELDS = ("payment_amount", "payment_unit", "start_time", "end_time", "payment_method")
 
 
 def _apply_clear_values(fields: JobFields, clear: dict) -> JobFields:

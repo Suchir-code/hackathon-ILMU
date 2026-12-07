@@ -1,7 +1,8 @@
 """Our own job-detail extractor: fixed rules, no AI, runs on our server.
 
 Builds on simple_fields.py (pay, hours, dates, payment method) and adds the
-job title, work location, hiring party and worker name. It is a rule-based
+job title, work location, hiring party, worker name, benefits, what to
+wear or bring, and working duration. It is a rule-based
 reader, not a trained model, and only covers common ways of writing these.
 
 Used to fill details the AI left blank, to give a fuller result when the AI
@@ -26,12 +27,46 @@ _JOBS = re.compile(
     r"|videographer|cleaner|cuci\s+(?:rumah|pinggan|kereta)|packing|pembantu\s+kedai|pembantu"
     r"|helper|designer|translator|translate|MC|emcee|babysit(?:ter)?|dog\s+walking|gardener"
     r"|security|guard|angkat\s+barang|delivery\s+helper|receptionist|data\s+entry"
-    r"|admin\s+assistant|video\s+editing"
+    r"|admin\s+assistant|video\s+editing|kerani|clerk|tukang\s+masak|cook|chef"
+    r"|kitchen\s+helper|dishwasher|sales\s+assistant|storekeeper|packer|mover|runner"
+    r"|setup\s+crew|event\s+helper|lifeguard|model"
     r")\b",
     re.I,
 )
+# A business name: "Faiz Events", "Kedai Roti Ani", "ABC Trading Sdn Bhd".
+_BUSINESS = re.compile(
+    r"\b((?:[A-Z][\w&'’]*\s+){1,3}(?:Sdn\.?\s+Bhd\.?|Enterprise|Events|Event|Catering|Cafe|Café"
+    r"|Bakery|Studio|Trading|Services|Resources)"
+    r"|(?:Kedai|Restoran|Kafe)(?:\s+[A-Z][\w&'’]*){1,3})(?!\w)"
+)
+# Extras the worker gets, and what the worker must wear or bring (verbatim).
+_BENEFITS = re.compile(
+    r"\b(?:free\s+)?(?:makan(?:\s+(?:tengah\s+hari|disediakan|percuma))?"
+    r"|lunch(?:\s+provided)?|meals?(?:\s+provided)?|transport(?:\s+(?:disediakan|provided))?"
+    r"|minyak\s+ditanggung|epf|kwsp|socso|perkeso|elaun\s+\w+)\b",
+    re.I,
+)
+_DUTIES = re.compile(
+    r"\b(?:pakai\s+baju\s+\w+|wear\s+(?:a\s+)?(?:black|white|smart)\s+\w+"
+    r"|bawa\s+(?:motor|kereta|laptop|kamera|alat)\s*\w*|bring\s+(?:your\s+own\s+)?\w+"
+    r"|motor\s+sendiri|own\s+(?:transport|vehicle|car|motorbike))\b",
+    re.I,
+)
+_DURATION = re.compile(r"(?<![\w/])(?<!per\s)(\d+(?:\.\d+)?)\s*(jam|hours?|hrs?)\b", re.I)
+
+
+def _phrases(pattern: re.Pattern, text: str) -> Optional[str]:
+    found = []
+    for match in pattern.finditer(text):
+        phrase = match.group(0).strip()
+        if phrase.lower() not in (f.lower() for f in found):
+            found.append(phrase)
+    return ", ".join(found) or None
+
+
 _PLACE = re.compile(
     r"\b(?i:kat|di|dekat|dkt|at|in|@|lokasi:?|venue:?)\s+"
+    r"(?:(?:gudang|kilang|dewan|pejabat|rumah|kedai|pasar|taman)\s+)?"
     r"((?:[A-Z][\w'&-]*|KL|PJ|JB)"
     r"(?:\s+(?:[A-Z][\w'&-]*|\d+(?![\d:.]|\s*(?:am|pm|pagi|petang|ptg|malam|pg)\b|\s*-)))*)"
 )
@@ -69,10 +104,23 @@ def read(text: str, today: Optional[date] = None) -> dict:
     if signed and _trim(signed.group(2)):
         values["hiring_party"] = signed.group(1).strip()
         quotes["hiring_party"] = signed.group(0).strip()
+    else:
+        business = _BUSINESS.search(text)
+        if business:
+            values["hiring_party"] = quotes["hiring_party"] = business.group(1)
     greeted = _GREETING.search(text)
     if greeted and _trim(greeted.group(1)):
         values["worker_name"] = greeted.group(1)
         quotes["worker_name"] = greeted.group(0)
+    for name, pattern in (("benefits", _BENEFITS), ("responsibilities", _DUTIES)):
+        phrases = _phrases(pattern, text)
+        if phrases:
+            values[name] = quotes[name] = phrases
+    duration = _DURATION.search(text)
+    if duration:
+        hours = duration.group(1)
+        values["working_duration"] = f"{hours} hour{'' if hours == '1' else 's'}"
+        quotes["working_duration"] = duration.group(0)
     if not quotes:
         values.pop("source_quotes")
     return values
