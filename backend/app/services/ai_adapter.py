@@ -231,10 +231,13 @@ def extract(text: str, today: Optional[str] = None) -> JobFields:
 
     result = _validate_job_fields_payload(_call_ai_engine(_call))
     result = stand_ins.restore_fields(result) if stand_ins else result
-    return _check_work_date(_apply_clear_values(result, clear), text, today)
+    result = _check_work_date(_apply_clear_values(result, clear), text, today)
+    if result.payment_deadline is None and result.work_date and simple_fields.pays_same_day(text):
+        result = result.model_copy(update={"payment_deadline": result.work_date})
+    return result
 
 
-_CLEAR_FIELDS = ("payment_amount", "payment_unit", "start_time", "end_time", "payment_method")
+_CLEAR_FIELDS =("payment_amount", "payment_unit", "start_time", "end_time", "payment_method")
 
 
 def _apply_clear_values(fields: JobFields, clear: dict) -> JobFields:
@@ -289,6 +292,7 @@ def extract_proposed_changes(
         return mock_extract(text)
 
     text = mask_contacts(text)  # the AI does not need contact details
+    duration_was_unset = confirmed.working_duration is None
     stand_ins = _stand_ins()
     if stand_ins:
         confirmed = stand_ins.mask_fields(confirmed)
@@ -300,7 +304,12 @@ def extract_proposed_changes(
         return ai_engine.extract_proposed_changes(confirmed, text, today, require_real=True)
 
     result = _validate_job_fields_payload(_call_ai_engine(_call))
-    return stand_ins.restore_fields(result) if stand_ins else result
+    result = stand_ins.restore_fields(result) if stand_ins else result
+    if duration_was_unset and result.working_duration and not simple_fields.mentions_duration(text):
+        # The AI worked a duration out from new times; that is not a change
+        # the message proposed, and the hours change already shows it.
+        result = result.model_copy(update={"working_duration": None})
+    return result
 
 
 def _stand_ins() -> Optional[Pseudonymiser]:

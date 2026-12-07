@@ -95,3 +95,60 @@ def test_ai_answer_is_kept_when_the_text_is_unclear(monkeypatch):
         "Upah RM120, tambah RM20 kalau lewat",
     )
     assert result.payment_amount == Decimal("120.00")
+
+
+@pytest.mark.parametrize(
+    "text, amount, unit",
+    [
+        ("Upah RM120/hari", "120.00", "day"),
+        ("RM90 per hari", "90.00", "day"),
+        ("Bayaran 150 ringgit", "150.00", None),
+    ],
+)
+def test_more_ways_of_writing_pay(text, amount, unit):
+    values = read(text)
+    assert values["payment_amount"] == Decimal(amount)
+    assert values.get("payment_unit") == unit
+
+
+def test_same_day_payment_sets_the_payment_date():
+    values = read("Jumaat ni jaga booth, bayar cash hari sama", TUESDAY)
+    assert values["payment_deadline"] == values["work_date"] == date(2026, 12, 11)
+    assert "payment_deadline" not in read("bayar hari sama", TUESDAY)  # no work date known
+
+
+def test_same_day_payment_fills_the_ai_answer(monkeypatch):
+    result = _extract(
+        monkeypatch,
+        {"work_date": "2026-12-11", "source_quotes": {"work_date": "Jumaat ni"}},
+        "Jumaat ni jaga booth, upah RM120, bayar hari yang sama",
+    )
+    assert result.payment_deadline == date(2026, 12, 11)
+
+
+def _changes(monkeypatch, ai_answer: dict, text: str):
+    import sys
+    import types
+
+    from app.schemas.job import JobFields
+
+    monkeypatch.setattr(ai_adapter.get_settings(), "use_mock_ai", False)
+    fake = types.ModuleType("ai_engine")
+    fake.extract_proposed_changes = lambda *a, **k: ai_answer
+    monkeypatch.setitem(sys.modules, "ai_engine", fake)
+    with patch.object(ai_adapter, "_call_ai_engine", side_effect=lambda fn: fn()):
+        confirmed = JobFields(start_time=time(10), end_time=time(18))
+        return ai_adapter.extract_proposed_changes(confirmed, text, "2026-12-08")
+
+
+def test_worked_out_duration_is_not_reported_as_a_change(monkeypatch):
+    answer = {"start_time": "10:00", "end_time": "20:00", "working_duration": "10 hours"}
+    result = _changes(monkeypatch, answer, "Kerja sampai 8 malam ya")
+    assert result.end_time == time(20)
+    assert result.working_duration is None
+
+
+def test_stated_duration_is_kept(monkeypatch):
+    answer = {"start_time": "10:00", "end_time": "18:00", "working_duration": "10 hours"}
+    result = _changes(monkeypatch, answer, "Kerja jadi 10 jam")
+    assert result.working_duration == "10 hours"
