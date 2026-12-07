@@ -15,6 +15,8 @@ import re
 
 IC_SENTINEL = "[IC]"
 BANK_SENTINEL = "[BANK]"
+PHONE_SENTINEL = "[PHONE]"
+EMAIL_SENTINEL = "[EMAIL]"
 
 # 990101-14-5678, 99010114 5678, 990101145678 — 12 digits in 6-2-4 groups.
 _IC = re.compile(r"\b\d{6}-?\d{2}-?\d{4}\b")
@@ -27,6 +29,21 @@ _DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 
 # 8-17 digits, possibly split into groups by spaces or dashes.
 _BANK = re.compile(r"\b\d(?:[-\s]?\d){7,16}\b")
+
+
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+
+def mask_contacts(text: str) -> str:
+    """Hide phone numbers and email addresses from the AI provider.
+
+    Applied only to text sent to the AI; what we store keeps them, so the
+    worker can still see how to reach the hiring party.
+    """
+    if not text:
+        return text
+    text = _EMAIL.sub(EMAIL_SENTINEL, text)
+    return _PHONE.sub(PHONE_SENTINEL, text)
 
 
 def mask_sensitive(text: str) -> str:

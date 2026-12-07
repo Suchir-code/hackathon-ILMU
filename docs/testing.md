@@ -74,11 +74,13 @@ an unmasked IC-like pattern or a 13–17 digit run. Last run: 14 rows scanned,
 
 | Suite | Result |
 |---|---|
-| Backend unit tests | 351 passed, fully offline |
+| Backend unit tests | 380 passed, fully offline |
+| ai_engine tests | 122 passed |
 | Integration tests | 21 passed |
+| Frontend | build OK (tsc clean), vitest 2/2 |
 | ruff check | clean |
-| Local smoke test | 47/47 steps |
-| Deployed smoke test | blocked — the Render deployment rejects valid Supabase tokens (auth 401); environment issue, not code |
+| Local smoke test | 49/49 steps |
+| Deployed smoke test | 49/49 against https://dahjanji-backend.onrender.com (7 Dec 2026) |
 
 ## E2E scenario coverage (SRS 14.3)
 
@@ -118,9 +120,7 @@ an unmasked IC-like pattern or a 13–17 digit run. Last run: 14 rows scanned,
 - **Upload returns 503 until `OCR_*` / `STT_*` are configured** — the
   adapters raise "provider not configured" and the endpoint maps that to
   `{"detail": "Could not read the file. Please paste the text instead."}`.
-- **AI extraction is a mock** until ai_engine's ILMU provider is integrated
-  (`USE_MOCK_AI=true`). All extraction results in the smoke test come from
-  the fixed mock, so real extraction quality is untested.
+- **Production uses the real ILMU provider** (verified 7 Dec 2026).
 - **Payment `expected_amount` uses the stated rate as-is** for hourly/daily
   jobs — it is not multiplied out to a total. A RM120/day 3-day job records
   `expected_amount` 120.00, not 360.00.

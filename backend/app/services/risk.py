@@ -1,14 +1,16 @@
-"""Rule-based risk assessment. No AI, no guessing.
+"""Risk assessment: fixed rules first, then our own small model (no external AI).
 
 Each rule scans the (already masked) text for scam warning signs. A hit
 produces one RiskIndicator: what fired, why it matters, and the masked
 evidence snippet. Multiple hits produce multiple indicators; no hits means
-no_warning_signs_identified.
+no_warning_signs_identified. Only when no rule fires does the prototype
+classifier in scam_model.py give a second opinion.
 """
 
 import re
 
 from app.schemas.job import AssessmentStatus, RiskAssessment, RiskIndicator
+from app.services import scam_model
 
 # (type, explanation, patterns) — patterns are case-insensitive.
 RULES: list[tuple[str, str, list[re.Pattern]]] = [
@@ -105,6 +107,18 @@ def assess_risk(masked_text: str) -> RiskAssessment:
                     )
                 )
                 break  # one indicator per rule, first match wins
+    if not indicators and scam_model.scam_probability(masked_text) >= scam_model.THRESHOLD:
+        words = ", ".join(scam_model.strongest_words(masked_text))
+        indicators.append(
+            RiskIndicator(
+                type="possible_scam_pattern",
+                explanation=(
+                    "The wording resembles common job scams. This is an automated estimate "
+                    "from our own model and can be wrong; check who is hiring before agreeing."
+                ),
+                evidence=f"Words that stood out: {words}",
+            )
+        )
     status = (
         AssessmentStatus.warning_signs_detected
         if indicators

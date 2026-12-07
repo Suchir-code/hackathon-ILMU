@@ -32,7 +32,7 @@ to their deterministic templates).
 import logging
 import re
 import threading
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 from zoneinfo import ZoneInfo
 
@@ -40,6 +40,9 @@ from fastapi import HTTPException
 
 from app.core.config import get_settings
 from app.schemas.job import JobFields
+from app.services import own_extractor, relative_dates, simple_fields
+from app.services.masking import mask_contacts
+from app.services.pseudonymise import Pseudonymiser
 
 logger = logging.getLogger("dahjanji.ai")
 
@@ -130,6 +133,13 @@ def _map_ai_error(exc: Exception) -> HTTPException:
         type(exc).__name__,
         _upstream_status_of(exc),
     )
+    # failure_stage and validation_codes are fixed labels set by ai_engine.
+    if getattr(exc, "failure_stage", None):
+        logger.warning(
+            "ai_rejected_reply stage=%s codes=%s",
+            exc.failure_stage,
+            ",".join(getattr(exc, "validation_codes", None) or ()) or "none",
+        )
     return HTTPException(status_code=503, detail=SERVICE_UNAVAILABLE_DETAIL)
 
 
@@ -209,12 +219,83 @@ def extract(text: str, today: Optional[str] = None) -> JobFields:
 
         return mock_extract(text)
 
+    text = mask_contacts(text)  # the AI does not need contact details
+    clear = simple_fields.read(text)
+    own = own_extractor.read(text, date.fromisoformat(today) if today else None)
+    if settings.own_extractor_first and own_extractor.is_complete(own):
+        # Our own reader found everything that matters: no paid AI call.
+        logger.info("ai_call_skipped reason=own_extractor")
+        return JobFields.model_validate(own)
+    stand_ins = _stand_ins()
+    if stand_ins:
+        text = stand_ins.mask_text(text)
+
     def _call():
         provider = get_provider()
         return provider.extract_job_information(text, today)
 
-    result = _call_ai_engine(_call)
-    return _validate_job_fields_payload(result)
+    result = _validate_job_fields_payload(_call_ai_engine(_call))
+    result = stand_ins.restore_fields(result) if stand_ins else result
+    result = _check_work_date(_apply_clear_values(result, clear), text, today)
+    result = _fill_blanks(result, own)
+    if result.payment_deadline is None and result.work_date and simple_fields.pays_same_day(text):
+        result = result.model_copy(update={"payment_deadline": result.work_date})
+    return result
+
+
+_FILLABLE = (
+    "job_title",
+    "work_location",
+    "hiring_party",
+    "worker_name",
+    "work_date",
+    "working_duration",
+    "benefits",
+    "responsibilities",
+)
+
+
+def _fill_blanks(fields: JobFields, own: dict) -> JobFields:
+    """Use our own reader's values where the AI gave none (never replaces the AI's)."""
+    updates = {n: own[n] for n in _FILLABLE if own.get(n) and getattr(fields, n) is None}
+    if not updates:
+        return fields
+    quotes = {**fields.source_quotes}
+    quotes.update({n: own["source_quotes"][n] for n in updates if n in own["source_quotes"]})
+    return fields.model_copy(update={**updates, "source_quotes": quotes})
+
+
+_CLEAR_FIELDS = ("payment_amount", "payment_unit", "start_time", "end_time", "payment_method")
+
+
+def _apply_clear_values(fields: JobFields, clear: dict) -> JobFields:
+    """Prefer what fixed code read clearly (simple_fields.py) over the AI."""
+    updates = {name: clear[name] for name in _CLEAR_FIELDS if name in clear}
+    if not updates:
+        return fields
+    current = fields.model_dump()
+    changed = [n for n, v in updates.items() if current[n] is not None and current[n] != v]
+    if changed:
+        logger.warning("ai_value_replaced fields=%s", ",".join(changed))
+    quotes = {**current["source_quotes"]}
+    for name in updates:
+        if name in clear.get("source_quotes", {}):
+            quotes[name] = clear["source_quotes"][name]
+    return JobFields.model_validate({**current, **updates, "source_quotes": quotes})
+
+
+def _check_work_date(fields: JobFields, text: str, today: Optional[str]) -> JobFields:
+    """Correct the AI's date for clear phrases like 'Jumaat ni' (relative_dates.py)."""
+    if fields.work_date is None or not today:
+        return fields
+    quote = fields.source_quotes.get("work_date") or ""
+    correct = relative_dates.resolve(quote, date.fromisoformat(today)) or relative_dates.resolve(
+        text, date.fromisoformat(today)
+    )
+    if correct is None or correct == fields.work_date:
+        return fields
+    logger.warning("work_date_corrected")
+    return fields.model_copy(update={"work_date": correct})
 
 
 def extract_proposed_changes(
@@ -238,13 +319,30 @@ def extract_proposed_changes(
 
         return mock_extract(text)
 
+    text = mask_contacts(text)  # the AI does not need contact details
+    duration_was_unset = confirmed.working_duration is None
+    stand_ins = _stand_ins()
+    if stand_ins:
+        confirmed = stand_ins.mask_fields(confirmed)
+        text = stand_ins.mask_text(text)
+
     def _call():
         import ai_engine
 
         return ai_engine.extract_proposed_changes(confirmed, text, today, require_real=True)
 
-    result = _call_ai_engine(_call)
-    return _validate_job_fields_payload(result)
+    result = _validate_job_fields_payload(_call_ai_engine(_call))
+    result = stand_ins.restore_fields(result) if stand_ins else result
+    if duration_was_unset and result.working_duration and not simple_fields.mentions_duration(text):
+        # The AI worked a duration out from new times; that is not a change
+        # the message proposed, and the hours change already shows it.
+        result = result.model_copy(update={"working_duration": None})
+    return result
+
+
+def _stand_ins() -> Optional[Pseudonymiser]:
+    """A fresh name/address swapper for one AI call, or None when switched off."""
+    return Pseudonymiser() if get_settings().mask_names_for_ai else None
 
 
 _MESSAGE_MAX_LENGTH = 2000
@@ -271,6 +369,12 @@ def generate_message(
     if settings.use_mock_ai:
         raise _MockModeUnsupported()
 
+    stand_ins = _stand_ins()
+    if stand_ins:
+        fields = stand_ins.mask_fields(fields)
+        if intention:
+            intention = stand_ins.mask_text(intention)
+
     def _call():
         import ai_engine
 
@@ -278,7 +382,10 @@ def generate_message(
             return ai_engine.generate_negotiation_message(
                 fields, intention or "", language, require_real=True
             )
-        return ai_engine.generate_clarification(fields, missing_fields, language, require_real=True)
+        # Ask only about missing_fields: the extractor often lists empty optional
+        # fields as uncertain, and the model would ask about all of them.
+        asked = fields.model_copy(update={"uncertain_fields": []})
+        return ai_engine.generate_clarification(asked, missing_fields, language, require_real=True)
 
     result = _call_ai_engine(_call)
     # Validate the output: non-empty string, sensible length, no JSON or
@@ -294,7 +401,7 @@ def generate_message(
     if stripped.startswith("{") or stripped.startswith("["):
         logger.warning("ai_invalid_message_wrapper")
         raise HTTPException(status_code=502, detail=INVALID_RESPONSE_DETAIL)
-    return message
+    return stand_ins.restore(message) if stand_ins else message
 
 
 class _MockModeUnsupported(Exception):

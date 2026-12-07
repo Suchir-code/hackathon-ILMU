@@ -254,9 +254,80 @@ def test_analyse_ai_503_saves_nothing(authed):
         mock_extract.side_effect = HTTPException(
             status_code=503, detail="AI service is unavailable. Please try again."
         )
-        r = client.post("/api/v1/jobs/analyse", json={"text": NORMAL_TEXT}, headers=_auth_header())
+        r = client.post(
+            "/api/v1/jobs/analyse",
+            json={"text": "Ada kerja untuk awak minggu depan"},  # nothing code can read
+            headers=_auth_header(),
+        )
 
     assert r.status_code == 503
     assert r.json() == {"detail": "AI service is unavailable. Please try again."}
     mock_jobs.create_submission.assert_not_called()
     mock_risk.create_assessment.assert_not_called()
+
+
+def test_analyse_ai_503_still_shows_scam_warnings(authed):
+    """Our own warning checks do not need the AI, so they still reach the user."""
+    from fastapi import HTTPException
+
+    with (
+        patch("app.services.job_pipeline.extract_job_information") as mock_extract,
+        patch("app.services.job_pipeline.jobs_repo") as mock_jobs,
+        patch("app.services.job_pipeline.risk_repo"),
+    ):
+        mock_extract.side_effect = HTTPException(status_code=503, detail="AI down")
+        mock_jobs.create_submission.return_value = _mock_repo_submission()
+        r = client.post(
+            "/api/v1/jobs/analyse",
+            json={"text": "Bayar deposit RM50 dulu dan hantar gambar IC"},
+            headers=_auth_header(),
+        )
+
+    assert r.status_code == 200
+    body = r.json()
+    assert body["fields"]["payment_amount"] is None
+    assert body["risk_assessment"]["indicators"]
+    assert mock_jobs.create_submission.call_args.kwargs["processing_status"] == "failed"
+
+
+def test_analyse_ai_422_is_not_swallowed(authed):
+    from fastapi import HTTPException
+
+    with (
+        patch("app.services.job_pipeline.extract_job_information") as mock_extract,
+        patch("app.services.job_pipeline.jobs_repo") as mock_jobs,
+    ):
+        mock_jobs.find_same_text_extraction.return_value = None
+        mock_extract.side_effect = HTTPException(status_code=422, detail="Bad input")
+        r = client.post(
+            "/api/v1/jobs/analyse",
+            json={"text": "Bayar deposit RM50 dulu"},
+            headers=_auth_header(),
+        )
+
+    assert r.status_code == 422
+
+
+def test_analyse_ai_503_still_returns_clearly_stated_details(authed):
+    from fastapi import HTTPException
+
+    with (
+        patch("app.services.job_pipeline.extract_job_information") as mock_extract,
+        patch("app.services.job_pipeline.jobs_repo") as mock_jobs,
+        patch("app.services.job_pipeline.risk_repo"),
+    ):
+        mock_extract.side_effect = HTTPException(status_code=503, detail="AI down")
+        mock_jobs.create_submission.return_value = _mock_repo_submission()
+        r = client.post(
+            "/api/v1/jobs/analyse",
+            json={"text": "Jaga booth 10 pagi sampai 6 petang, upah RM120 sehari, bayar cash"},
+            headers=_auth_header(),
+        )
+
+    assert r.status_code == 200
+    fields = r.json()["fields"]
+    assert (fields["payment_amount"], fields["payment_unit"]) == ("120.00", "day")
+    assert (fields["start_time"], fields["end_time"]) == ("10:00", "18:00")
+    assert fields["payment_method"] == "cash"
+    assert fields["job_title"] == "Jaga booth"  # read by our own rules
+    assert fields["hiring_party"] is None  # nothing guessed

@@ -43,6 +43,23 @@ def get_submission_for_user(submission_id: UUID, user_id: UUID) -> Optional[dict
     return rows[0] if rows else None
 
 
+def find_same_text_extraction(user_id: UUID, normalised_text: str) -> Optional[dict]:
+    """The user's latest successful extraction of exactly this text, if any."""
+    response = (
+        get_supabase()
+        .table(TABLE)
+        .select("extracted_fields, created_at")
+        .eq("user_id", str(user_id))
+        .eq("normalised_text", normalised_text)
+        .eq("processing_status", "extracted")
+        .order("created_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    rows = response.data or []
+    return rows[0] if rows else None
+
+
 def list_submissions_for_user(user_id: UUID, limit: int = 50) -> list[dict]:
     response = (
         get_supabase()

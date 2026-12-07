@@ -204,6 +204,7 @@ def test_public_view_limited_fields():
         "responsibilities",
         "payment_amount",
         "payment_unit",
+        "currency",
         "payment_method",
         "payment_deadline",
         "version_number",
