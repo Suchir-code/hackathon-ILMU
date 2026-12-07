@@ -3,7 +3,8 @@
 Builds on simple_fields.py (pay, hours, dates, payment method) and adds the
 job title, work location, hiring party, worker name, benefits, what to
 wear or bring, and working duration. It is a rule-based
-reader, not a trained model, and only covers common ways of writing these.
+reader that covers common ways of writing these; for job title, place and
+hiring business it falls back to our trained tagger (job_tagger.py).
 
 Used to fill details the AI left blank, to give a fuller result when the AI
 is unavailable, and (only if OWN_EXTRACTOR_FIRST is switched on) to skip the
@@ -15,7 +16,7 @@ import re
 from datetime import date
 from typing import Optional
 
-from app.services import simple_fields
+from app.services import job_tagger, simple_fields
 from app.services.pseudonymise import _HONORIFIC, _NAME, _NOT_NAMES, _trim
 
 # Common short-job wording -> the phrase is taken verbatim from the message.
@@ -87,8 +88,8 @@ def _place(text: str) -> Optional[str]:
     return None
 
 
-def read(text: str, today: Optional[date] = None) -> dict:
-    """JobFields values our rules can read from the text (never guessed)."""
+def read(text: str, today: Optional[date] = None, use_model: bool = True) -> dict:
+    """JobFields values our rules (and, for blanks, our trained tagger) read from the text."""
     values = simple_fields.read(text, today)
     quotes = values.setdefault("source_quotes", {})
 
@@ -121,6 +122,12 @@ def read(text: str, today: Optional[date] = None) -> dict:
         hours = duration.group(1)
         values["working_duration"] = f"{hours} hour{'' if hours == '1' else 's'}"
         quotes["working_duration"] = duration.group(0)
+    if use_model:
+        # Our trained tagger: only for what the rules missed, only when confident.
+        for name, phrase in job_tagger.read(text).items():
+            if not values.get(name):
+                values[name] = phrase[0].upper() + phrase[1:] if name == "job_title" else phrase
+                quotes[name] = phrase
     if not quotes:
         values.pop("source_quotes")
     return values
