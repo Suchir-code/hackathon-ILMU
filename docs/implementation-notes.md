@@ -32,9 +32,10 @@ The split below is agreed by the team. As implemented:
 
 Legal routing is fully implemented (`app/services/legal_routing.py` +
 `GET /api/v1/rights`), but **only content marked `verified: true` in
-`app/core/legal_rights.yaml` is returned** — currently all drafted items are
-unverified, so `rights` is an empty list while routing, reason and
-disclaimer are always included. Scope has been refined from the SRS:
+`app/core/legal_rights.yaml` is returned** — all 8 items were verified on 4
+December 2026 against official sources (Act 872, the KESUMA FAQ, Employment
+Act 1955 and the Part-Time Regulations), so `/rights` returns real content;
+routing, reason and disclaimer are always included. Scope has been refined from the SRS:
 
 - **Gig Workers Act 2025 (Act 872)** applies to platform work, or
   non-platform work only when the service category is in the Act's Schedule
