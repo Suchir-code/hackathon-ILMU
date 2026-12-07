@@ -34,7 +34,6 @@ jobs:
   ai-engine:
     name: AI engine (ruff, pytest)
     runs-on: ubuntu-latest
-    if: ${{ hashFiles('pyproject.toml') != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -47,7 +46,6 @@ jobs:
   frontend:
     name: Frontend (typecheck, test, build)
     runs-on: ubuntu-latest
-    if: ${{ hashFiles('frontend/package.json') != '' }}
     defaults:
       run:
         working-directory: frontend
