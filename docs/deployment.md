@@ -43,9 +43,19 @@ Free Render instances sleep after idle (30-60 s wake-up), which can break the de
 
 Source of truth: `.env.example`. Real values go only into Render, Vercel and local `.env` files. Never commit them. Never put `SUPABASE_SERVICE_ROLE_KEY` in Vercel.
 
+## AI provider
+
+| Variable | Live value |
+|---|---|
+| `USE_MOCK_AI` | `false` |
+| `AI_ENGINE_PROVIDER` | `ilmu` |
+| `AI_ENGINE_ILMU_API_KEY` | secret, Render only |
+
+Optional: `AI_ENGINE_MODEL` and `AI_ENGINE_BASE_URL` (defaults in `ai_engine/config.py`). A service created by hand in Render does not read `render.yaml`; set these in its Environment tab. ILMU is used for field extraction (job analysis and change analysis). Clarification messages, risk rules and change comparison do not call it.
+
 ## CI
 
-`.github/workflows/ci.yml` runs on every PR and push to `main`/`develop`: backend ruff + pytest, integrations ruff + pytest, AI engine, frontend test + build, and a Docker build. Frontend and AI jobs skip themselves until their files exist on the branch.
+`.github/workflows/ci.yml` runs on every PR and push to `main`/`develop`: backend ruff + pytest, integrations ruff + pytest, AI engine, frontend test + build, and a Docker build.
 
 ## Run locally
 
