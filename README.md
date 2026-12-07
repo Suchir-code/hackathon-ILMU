@@ -46,6 +46,8 @@ depend on it. See [docs/integrations.md](docs/integrations.md).
 - **Developed with ILMUcode** (ILMU-GLM-5.3): the backend and AI engine were written and refactored with ILMUcode.
 - **Powered by the ILMU API** (ilmu-mini-v3.3): the live app uses ILMU to extract job details from Malay, English and Manglish chats, understand which terms a later message proposes to change, and draft clarification and negotiation messages.
 
+**Our own models run beside ILMU.** A scam-message classifier and a job-detail tagger (job title, place, hiring business) were written and trained by us and run on our own server, together with rules that read pay, hours and dates. They handle what they can confidently, so less text depends on the AI. See [docs/own-extractor.md](docs/own-extractor.md) and [docs/scam-model.md](docs/scam-model.md).
+
 To save ILMU credit, the app skips the AI when the answer is already known or cannot change: the same message analysed again by the same worker on the same day, the same clarification requested again, and replies such as "ok see you" that mention no term.
 
 ## Privacy and safety

@@ -34,6 +34,18 @@ def _module_available(name: str) -> bool:
 
 app = FastAPI(title="Dah Janji API", version="0.2.0")
 
+
+def _warm_up_job_tagger() -> None:
+    """Train our job-detail tagger (about 2 s) in the background at startup."""
+    import threading
+
+    from app.services import job_tagger
+
+    threading.Thread(target=job_tagger.model, name="job-tagger-warmup", daemon=True).start()
+
+
+_warm_up_job_tagger()
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
