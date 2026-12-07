@@ -3496,3 +3496,440 @@ textarea::placeholder {
     }
 
 }
+
+/* ========================================
+   Dah Janji — Job Review
+   ======================================== */
+
+.dj-review {
+    max-width: 1120px;
+    margin: 0 auto;
+}
+
+
+/* Completed progress step */
+
+.dj-progress li.is-completed {
+    color: var(--brand-primary);
+}
+
+.dj-progress li.is-completed .dj-progress-line {
+    background: var(--brand-primary);
+}
+
+
+/* Page heading */
+
+.dj-review-heading {
+    margin-bottom: 28px;
+}
+
+.dj-review-heading h1 {
+    margin: 0 0 12px;
+    color: var(--text-primary);
+    font-size: clamp(28px, 4vw, 38px);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.04em;
+}
+
+.dj-review-heading p {
+    max-width: 720px;
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 15px;
+    line-height: 1.7;
+}
+
+
+/* Missing information summary */
+
+.dj-review-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 24px;
+    padding: 18px 20px;
+    background: #fff4df;
+    color: #795315;
+    border: 1px solid #ecd8ae;
+    border-radius: 8px;
+}
+
+.dj-review-alert svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.dj-review-alert h3 {
+    margin: 0 0 6px;
+    color: #795315;
+    font-size: 15px;
+    font-weight: 650;
+}
+
+.dj-review-alert p {
+    margin: 0 0 6px;
+    color: #795315;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.dj-review-alert small {
+    color: #795315;
+    font-size: 12px;
+}
+
+
+/* Main review layout */
+
+.dj-review-layout {
+    display: grid;
+    grid-template-columns:
+        minmax(0, 1.7fr)
+        minmax(0, 1fr);
+    align-items: start;
+    gap: 24px;
+}
+
+.dj-review-layout > .card {
+    min-width: 0;
+    padding: 28px;
+    background: #ffffff;
+    border: 1px solid var(--border-default);
+    border-radius: 12px;
+    box-shadow: none;
+}
+
+.dj-review-layout > .card > h2 {
+    margin: 0 0 24px;
+    color: var(--text-primary);
+    font-size: 22px;
+    font-weight: 650;
+}
+
+
+/* Extracted field groups */
+
+.dj-field-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+}
+
+.dj-field-group {
+    padding-top: 24px;
+    border-top: 1px solid var(--border-default);
+}
+
+.dj-field-group:first-child {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.dj-field-group > h3 {
+    margin: 0 0 20px;
+    color: var(--brand-dark);
+    font-size: 16px;
+    font-weight: 650;
+}
+
+.dj-review-fields {
+    display: grid;
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+    gap: 20px 16px;
+}
+
+.dj-review-fields label {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    min-width: 0;
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.dj-review-fields input,
+.dj-review-fields select {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 12px;
+    background: #ffffff;
+    color: var(--text-primary);
+    border: 1px solid #cbd3cb;
+    border-radius: 7px;
+    font-size: 14px;
+    font-weight: 400;
+}
+
+.dj-review-fields input:focus,
+.dj-review-fields select:focus {
+    border-color: var(--brand-primary);
+}
+
+.dj-review-fields label small {
+    padding-left: 8px;
+    color: var(--text-secondary);
+    border-left: 2px solid #d9e2d7;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+
+/* Missing and ambiguous fields */
+
+.dj-review-fields .missing {
+    align-self: flex-start;
+    width: fit-content;
+    padding: 4px 7px;
+    background: #fff4df;
+    color: #795315;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.dj-review-fields .dj-field-attention input,
+.dj-review-fields .dj-field-attention select {
+    background: #fffdf8;
+    border-color: #c99a45;
+}
+
+.dj-review-fields .dj-field-attention input:focus,
+.dj-review-fields .dj-field-attention select:focus {
+    border-color: var(--brand-primary);
+}
+
+
+/* Human review confirmation */
+
+.dj-review .dj-review-confirmation {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 12px;
+    margin: 28px 0 20px;
+    padding: 18px;
+    background: #f0f3ed;
+    border: 1px solid #dce4d9;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.dj-review-confirmation input[type="checkbox"] {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    margin: 2px 0 0;
+    accent-color: var(--brand-primary);
+}
+
+.dj-review-confirmation strong {
+    display: block;
+    color: var(--brand-dark);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.dj-review-confirmation small {
+    display: block;
+    margin-top: 6px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.6;
+}
+
+
+/* Agreement creation button */
+
+.dj-review .dj-create-agreement {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    min-height: 50px;
+    padding: 14px 18px;
+    background: var(--brand-dark);
+    color: #ffffff;
+    border: 1px solid var(--brand-dark);
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.dj-review .dj-create-agreement:not(:disabled):hover {
+    background: var(--brand-hover);
+}
+
+.dj-review .dj-create-agreement:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+
+/* Right-hand sidebar */
+
+.dj-review-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+.dj-review-sidebar .card {
+    min-width: 0;
+    margin: 0;
+    padding: 22px;
+    border-radius: 12px;
+    box-shadow: none;
+}
+
+.dj-review-sidebar h3 {
+    margin: 0 0 16px;
+    font-size: 17px;
+    font-weight: 650;
+}
+
+.dj-review-sidebar .muted {
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.dj-review-sidebar li {
+    font-size: 13px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+
+/* Original message */
+
+.dj-original-message {
+    margin: 0;
+    padding: 16px;
+    background: #f0f3ed;
+    color: var(--text-primary);
+    border: 0;
+    border-left: 3px solid #a8bcaa;
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+
+/* Clarification and negotiation */
+
+.dj-clarification-description {
+    margin: 0 0 16px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.dj-review-sidebar select {
+    width: 100%;
+    margin-bottom: 16px;
+}
+
+.dj-review-sidebar label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.dj-review-sidebar textarea {
+    width: 100%;
+    min-height: 110px;
+    padding: 12px;
+    margin-bottom: 12px;
+    border-radius: 7px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.6;
+    resize: vertical;
+}
+
+.dj-review-sidebar button {
+    min-height: 44px;
+    border-radius: 7px;
+    font-size: 13px;
+}
+
+
+/* Tablet */
+
+@media (max-width: 900px) {
+
+    .dj-review-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+    }
+
+}
+
+
+/* Mobile */
+
+@media (max-width: 720px) {
+
+    .dj-review-heading {
+        margin-bottom: 24px;
+    }
+
+    .dj-review-alert {
+        padding: 14px;
+        gap: 10px;
+    }
+
+    .dj-review-alert h3 {
+        font-size: 14px;
+    }
+
+    .dj-review-alert p {
+        font-size: 13px;
+    }
+
+    .dj-review-layout > .card {
+        padding: 20px;
+    }
+
+    .dj-field-groups {
+        gap: 24px;
+    }
+
+    .dj-review-fields {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 18px;
+    }
+
+    .dj-review-fields input,
+    .dj-review-fields select,
+    .dj-review-sidebar textarea {
+        font-size: 16px;
+    }
+
+    .dj-review .dj-review-confirmation {
+        padding: 14px;
+    }
+
+    .dj-review-sidebar .card {
+        padding: 20px;
+    }
+
+}

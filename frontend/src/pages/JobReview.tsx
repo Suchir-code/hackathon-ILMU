@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import { useNavigate, Navigate } from 'react-router-dom';
+import {
+  Link,
+  useNavigate,
+  Navigate
+} from 'react-router-dom';
 import { api } from '../api';
 import { keys, cents, type Job, type Key } from '../model';
 import { useUI } from '../context/AppContext';
@@ -26,6 +30,71 @@ export function JobReview({
   const { label, lang, t } = useUI();
 
   if (!job) return <Navigate to="/jobs/new" />;
+  
+  const steps = [
+    t('Tawaran', 'Submit'),
+    t('Semakan', 'Review'),
+    t('Persetujuan', 'Agreement'),
+    t('Pengesahan', 'Confirm'),
+  ];
+
+  const fieldsToReview = keys.filter(
+    k =>
+      job.missing_fields.includes(k) ||
+      job.ambiguous_fields.includes(k)
+  );
+
+  const fieldGroups = [
+    {
+      title: t('Maklumat kerja', 'Job information'),
+      fields: [
+        'job_title',
+        'job_description',
+        'hiring_party',
+        'work_location',
+      ],
+    },
+    {
+      title: t('Jadual kerja', 'Work schedule'),
+      fields: [
+        'work_date',
+        'start_time',
+        'end_time',
+      ],
+    },
+    {
+      title: t('Upah dan bayaran', 'Pay and payment'),
+      fields: [
+        'payment_amount',
+        'payment_unit',
+        'currency',
+        'payment_method',
+        'payment_deadline',
+      ],
+    },
+    {
+      title: t(
+        'Tanggungjawab dan terma lain',
+        'Responsibilities and other terms'
+      ),
+      fields: keys.filter(
+        k => ![
+          'job_title',
+          'job_description',
+          'hiring_party',
+          'work_location',
+          'work_date',
+          'start_time',
+          'end_time',
+          'payment_amount',
+          'payment_unit',
+          'currency',
+          'payment_method',
+          'payment_deadline',
+        ].includes(k)
+      ),
+    },
+  ];
 
   const paymentUnits = [
     { value: 'hour', label: t('Sejam', 'Per hour') },
@@ -63,14 +132,124 @@ function updateField(k: Key, value: string) {
 }
 
   return (
-    <>
-      <small>02 / 04</small>
+    <div className="dj-review">
 
-      <h1>
-        {t('Semak butiran kerja', 'Review job details')}
-      </h1>
+      <Link
+        className="dj-back-link"
+        to="/jobs/new"
+      >
+        <span aria-hidden="true">←</span>
 
-      <div className="layout">
+        {t(
+          'Kembali ke tawaran kerja',
+          'Back to job offer'
+        )}
+      </Link>
+
+      <ol
+        className="dj-progress"
+        aria-label={t(
+          'Kemajuan persetujuan',
+          'Agreement progress'
+        )}
+      >
+        {steps.map((step, index) => (
+          <li
+            key={index}
+            className={
+              index === 1
+                ? 'is-current'
+                : index < 1
+                  ? 'is-completed'
+                  : ''
+            }
+            aria-current={
+              index === 1
+                ? 'step'
+                : undefined
+            }
+          >
+            <span
+              className="dj-progress-line"
+              aria-hidden="true"
+            />
+
+            <span>
+              {index < 1 ? '✓' : `${index + 1}.`}
+              {' '}
+              {step}
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      <div className="dj-review-heading">
+
+        <h1>
+          {t(
+            'Semak butiran kerja anda',
+            'Review your job details'
+          )}
+        </h1>
+
+        <p>
+          {t(
+            'Semak maklumat yang dikenal pasti oleh ILMU AI. Betulkan sebarang kesilapan sebelum mencipta persetujuan.',
+            'Review the information extracted by ILMU AI. Correct any inaccuracies before creating your agreement.'
+          )}
+        </p>
+
+      </div>
+
+      {fieldsToReview.length > 0 && (
+
+        <section className="dj-review-alert">
+
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 8v4M12 16h.01" />
+          </svg>
+
+          <div>
+
+            <h3>
+              {t(
+                'Maklumat memerlukan perhatian',
+                'Some details need your attention'
+              )}
+            </h3>
+
+            <p>
+              {fieldsToReview
+                .map(k => label(k))
+                .join(', ')}
+            </p>
+
+            <small>
+              {t(
+                'Semak atau dapatkan penjelasan sebelum meneruskan.',
+                'Review or clarify these details before continuing.'
+              )}
+            </small>
+
+          </div>
+
+        </section>
+
+      )}
+
+      <div className="layout dj-review-layout">
+
+
         <Card>
           <h2>
             {t(
@@ -79,9 +258,33 @@ function updateField(k: Key, value: string) {
             )}
           </h2>
 
-          <div className="grid">
-            {keys.map(k => (
-              <label key={k}>
+          <div className="dj-field-groups">
+
+            {fieldGroups.map(group => (
+
+              <section
+                className="dj-field-group"
+                key={group.title}
+              >
+
+                <h3>{group.title}</h3>
+
+                <div className="grid dj-review-fields">
+
+                  {keys
+                    .filter(k => group.fields.includes(k))
+                    .map(k => (
+
+                      <label
+                        key={k}
+                        className={
+                          job.ambiguous_fields.includes(k) ||
+                          job.missing_fields.includes(k)
+                            ? 'dj-field-attention'
+                            : ''
+                        }
+                      >
+                
                 {label(k)}
 
                 {(
@@ -147,24 +350,44 @@ function updateField(k: Key, value: string) {
                     “{job.source_references[k]}”
                   </small>
                 )}
-              </label>
+                    </label>
+                  ))}
+                </div>
+              </section>
             ))}
           </div>
 
-          <label className="check">
+          <label className="check dj-review-confirmation">
+
             <input
               type="checkbox"
               checked={reviewed}
               onChange={e => R(e.target.checked)}
             />
 
-            {t(
-              'Saya telah menyemak dan membetulkan butiran ini.',
-              'I reviewed and corrected these details.'
-            )}
+            <span>
+
+              <strong>
+                {t(
+                  'Saya telah menyemak butiran kerja ini.',
+                  'I have reviewed these job details.'
+                )}
+              </strong>
+
+              <small>
+                {t(
+                  'Saya telah membetulkan sebarang maklumat yang tidak tepat sebelum meneruskan.',
+                  'I have corrected any inaccurate information before continuing.'
+                )}
+              </small>
+
+            </span>
+
           </label>
 
           <button
+            type="button"
+            className="dj-create-agreement"
             disabled={!reviewed || a.busy}
             onClick={() =>
               a.run(async () => {
@@ -224,23 +447,32 @@ function updateField(k: Key, value: string) {
               })
             }
           >
-            {a.busy
-              ? t('Sedang diproses…', 'Processing…')
-              : t(
-                  'Cipta draf yang telah disemak →',
-                  'Create reviewed draft →'
-                )}
+            <span>
+              {a.busy
+                ? t(
+                    'Sedang mencipta draf...',
+                    'Creating draft...'
+                  )
+                : t(
+                    'Cipta draf persetujuan',
+                    'Create agreement draft'
+                  )}
+            </span>
+
+            {!a.busy && (
+              <span aria-hidden="true">→</span>
+            )}
           </button>
         </Card>
 
-        <div>
+        <aside className="dj-review-sidebar">
           <Card>
-            <h3>
-              {t('Mesej asal', 'Original message')}
+              <h3>
+                {t('Mesej asal', 'Original message')}
             </h3>
 
             {job.normalised_text ? (
-                <blockquote>
+                <blockquote className="dj-original-message">
                     {job.normalised_text}
                 </blockquote>
             ) : (
@@ -284,10 +516,17 @@ function updateField(k: Key, value: string) {
           <Card>
             <h3>
               {t(
-                'Dapatkan penjelasan atau berunding',
-                'Clarify or negotiate'
+                'Perlukan penjelasan?',
+                'Need clarification?'
               )}
             </h3>
+
+            <p className="dj-clarification-description">
+              {t(
+                'Tanya pihak yang menawarkan kerja tentang maklumat yang belum jelas atau cadangkan terma baharu.',
+                'Ask the hiring party about unclear details or propose different terms.'
+              )}
+            </p>
 
             <select
               value={mode}
@@ -349,10 +588,10 @@ function updateField(k: Key, value: string) {
               </>
             )}
           </Card>
-        </div>
+        </aside>
       </div>
 
       <Feedback a={a} />
-    </>
+    </div>
   );
 }
