@@ -1663,3 +1663,855 @@ textarea::placeholder {
     gap: 16px;
   }
 }
+
+
+/* ========================================
+   Dah Janji — Editorial Landing Page
+   ======================================== */
+
+.dj-landing {
+  max-width: 1168px;
+  margin: 0 auto;
+  color: var(--text-primary);
+}
+
+
+/* Hero */
+
+.dj-hero {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  align-items: center;
+  gap: 64px;
+  padding: 56px 0 72px;
+}
+
+.dj-hero-copy {
+  min-width: 0;
+}
+
+.dj-kicker {
+  margin: 0 0 24px;
+  color: var(--brand-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dj-hero h1 {
+  margin: 0;
+  font-size: clamp(42px, 5.2vw, 72px);
+  line-height: 1.05;
+  font-weight: 750;
+  letter-spacing: -0.055em;
+  color: var(--brand-dark);
+}
+
+.dj-hero h1 span {
+  display: block;
+}
+
+.dj-hero-description {
+  max-width: 480px;
+  margin: 28px 0;
+  color: var(--text-secondary);
+  font-size: 17px;
+  line-height: 1.75;
+}
+
+.dj-hero-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.dj-landing .dj-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  min-height: 48px;
+  padding: 14px 20px;
+  background: var(--brand-dark);
+  color: #ffffff;
+  border: 1px solid var(--brand-dark);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.dj-landing .dj-primary:hover {
+  background: var(--brand-hover);
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.dj-text-link {
+  color: var(--brand-dark);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.dj-input-note {
+  margin: 18px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+
+/* Job offer demonstration */
+
+.dj-demo {
+  min-width: 0;
+  background: #e7ebe2;
+  border: 1px solid #d8dfd4;
+  border-radius: 12px;
+  padding: 28px;
+}
+
+.dj-demo-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand-dark);
+}
+
+.dj-demo-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.dj-message {
+  margin-right: 24px;
+  padding: 18px;
+  background: #ffffff;
+  border: 1px solid #dce2d8;
+  border-radius: 4px 12px 12px 12px;
+}
+
+.dj-message p {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.dj-message small {
+  display: block;
+  margin-top: 10px;
+  font-size: 11px;
+  text-align: right;
+}
+
+.dj-demo-transition {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 0;
+  font-size: 12px;
+  color: var(--brand-dark);
+}
+
+.dj-demo-transition span {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.dj-example-card {
+  padding: 24px;
+  background: #ffffff;
+  border: 1px solid #dce2d8;
+  border-radius: 8px;
+}
+
+.dj-example-title {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.dj-example-amount {
+  margin: 8px 0 20px;
+  color: var(--brand-dark);
+  font-size: clamp(30px, 4vw, 42px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.dj-example-details {
+  display: block;
+  margin: 0;
+}
+
+.dj-example-details > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border-default);
+}
+
+.dj-example-details dt {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.dj-example-details dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.dj-example-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 12px;
+  background: #fff4df;
+  color: #795315;
+  border-radius: 6px;
+}
+
+.dj-example-warning svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.dj-example-warning strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dj-example-warning p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.dj-demo-caption {
+  margin: 14px 0 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+
+/* Product features */
+
+.dj-features {
+  display: grid;
+  grid-template-columns: 0.85fr 1.15fr;
+  gap: 64px;
+  padding: 64px 0;
+  border-top: 1px solid var(--border-default);
+}
+
+.dj-section-intro h2,
+.dj-workflow h2 {
+  margin: 0 0 16px;
+  color: var(--brand-dark);
+  font-size: clamp(28px, 3.4vw, 40px);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+
+.dj-section-intro p {
+  margin: 0;
+  max-width: 300px;
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.dj-feature-list {
+  border-top: 1px solid var(--border-default);
+}
+
+.dj-feature-row {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  align-items: start;
+  gap: 20px;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.dj-feature-number {
+  color: var(--brand-primary);
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dj-feature-row h3 {
+  margin: 0 0 8px;
+  color: var(--text-primary);
+  font-size: 19px;
+  font-weight: 650;
+}
+
+.dj-feature-row p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+
+/* Workflow */
+
+.dj-workflow {
+  padding: 40px;
+  background: #edf0e9;
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  scroll-margin-top: 100px;
+}
+
+.dj-workflow-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px;
+  margin-top: 32px;
+}
+
+.dj-workflow-step {
+  padding-top: 20px;
+  border-top: 1px solid #cbd4c8;
+}
+
+.dj-step-number {
+  display: block;
+  margin-bottom: 20px;
+  color: var(--brand-primary);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.dj-workflow-step h3 {
+  margin: 0 0 10px;
+  color: var(--text-primary);
+  font-size: 18px;
+}
+
+.dj-workflow-step p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.dj-review-note {
+  margin: 32px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid #cbd4c8;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+
+/* Final call to action */
+
+.dj-final-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 56px;
+  padding: 32px 0;
+  border-top: 1px solid var(--border-default);
+}
+
+.dj-final-cta h2 {
+  margin: 0 0 8px;
+  color: var(--brand-dark);
+  font-size: 26px;
+}
+
+.dj-final-cta p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 15px;
+}
+
+
+/* Tablet */
+
+@media (max-width: 960px) {
+
+  .dj-hero {
+    gap: 32px;
+    padding: 40px 0 56px;
+  }
+
+  .dj-hero h1 {
+    font-size: clamp(36px, 5.5vw, 56px);
+  }
+
+  .dj-demo {
+    padding: 20px;
+  }
+
+  .dj-features {
+    gap: 32px;
+  }
+
+}
+
+
+/* Mobile */
+
+@media (max-width: 720px) {
+
+  .dj-hero {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    padding: 24px 0 40px;
+  }
+
+  .dj-hero h1 {
+    font-size: clamp(38px, 10vw, 52px);
+  }
+
+  .dj-kicker {
+    margin-bottom: 16px;
+  }
+
+  .dj-hero-description {
+    margin: 20px 0;
+    font-size: 16px;
+  }
+
+  .dj-hero-actions {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .dj-hero-actions .dj-primary {
+    width: 100%;
+  }
+
+  .dj-demo {
+    padding: 18px;
+  }
+
+  .dj-message {
+    margin-right: 12px;
+    padding: 14px;
+  }
+
+  .dj-example-card {
+    padding: 18px;
+  }
+
+  .dj-features {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 40px 0;
+  }
+
+  .dj-feature-row {
+    grid-template-columns: 30px 1fr;
+    gap: 12px;
+  }
+
+  .dj-workflow {
+    padding: 24px;
+  }
+
+  .dj-workflow-grid {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .dj-final-cta {
+    align-items: flex-start;
+    flex-direction: column;
+    margin-top: 32px;
+  }
+
+  .dj-final-cta .dj-primary {
+    width: 100%;
+  }
+
+}
+
+
+/* ========================================
+   Dah Janji — Navigation
+   ======================================== */
+
+.dj-header {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  width: 100%;
+  padding: 0;
+  background: #ffffff;
+  border-bottom: 1px solid var(--border-default);
+  box-shadow: none;
+}
+
+.dj-nav-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: 1216px;
+  min-height: 72px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+
+/* Brand */
+
+.dj-brand {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 10px;
+  color: var(--brand-dark);
+  text-decoration: none;
+}
+
+.dj-brand:hover {
+  text-decoration: none;
+}
+
+.dj-brand-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  background: var(--brand-dark);
+  color: #ffffff;
+  border-radius: 7px;
+}
+
+.dj-brand-mark svg {
+  width: 21px;
+  height: 21px;
+}
+
+.dj-brand-name {
+  color: var(--brand-dark);
+  font-size: 23px;
+  font-weight: 750;
+  letter-spacing: -0.055em;
+  white-space: nowrap;
+}
+
+.dj-brand-name > span {
+  color: var(--brand-primary);
+}
+
+
+/* Navigation links */
+
+.dj-nav-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  flex: 1;
+  gap: 26px;
+  padding: 0;
+  margin: 0;
+}
+
+.dj-nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+
+.dj-nav-link:hover {
+  color: var(--brand-dark);
+  text-decoration: none;
+}
+
+.dj-nav-link.is-active {
+  color: var(--brand-dark);
+  font-weight: 650;
+}
+
+.dj-nav-link.is-active::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--brand-primary);
+  content: '';
+}
+
+
+/* Navigation actions */
+
+.dj-nav-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 16px;
+}
+
+
+/* Language switcher */
+
+.dj-language-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: #f0f2ed;
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+}
+
+.dj-language-switch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 6px 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  border: 0;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: none;
+}
+
+.dj-language-switch button:not(:disabled):hover {
+  background: #e1e7df;
+  color: var(--brand-dark);
+}
+
+.dj-language-switch button.is-selected,
+.dj-language-switch button.is-selected:hover {
+  background: var(--brand-dark);
+  color: #ffffff;
+}
+
+
+/* Sign in */
+
+.dj-sign-in {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 17px;
+  background: var(--brand-dark);
+  color: #ffffff;
+  border: 1px solid var(--brand-dark);
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.dj-sign-in:hover {
+  background: var(--brand-hover);
+  color: #ffffff;
+  text-decoration: none;
+}
+
+
+/* Sign out */
+
+.dj-nav-actions .dj-sign-out {
+  min-height: 44px;
+  padding: 10px 14px;
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.dj-nav-actions .dj-sign-out:not(:disabled):hover {
+  background: #f0f2ed;
+  color: var(--brand-dark);
+}
+
+
+/* Mobile menu button */
+
+.dj-nav-actions .dj-menu-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 8px;
+  background: transparent;
+  color: var(--brand-dark);
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+  box-shadow: none;
+}
+
+.dj-nav-actions .dj-menu-toggle:not(:disabled):hover {
+  background: #f0f2ed;
+  color: var(--brand-dark);
+}
+
+
+/* Tablet and mobile */
+
+@media (max-width: 1000px) {
+
+  .dj-nav-container {
+    min-height: 68px;
+    gap: 16px;
+  }
+
+  .dj-nav-actions {
+    gap: 10px;
+  }
+
+  .dj-nav-actions .dj-menu-toggle {
+    display: inline-flex;
+  }
+
+  .dj-nav-links {
+    display: none;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 8px 24px 16px;
+    background: #ffffff;
+    border-bottom: 1px solid var(--border-default);
+  }
+
+  .dj-nav-links.is-open {
+    display: flex;
+  }
+
+  .dj-nav-link {
+    min-height: 48px;
+    padding: 12px 10px;
+    border-bottom: 1px solid #edf0eb;
+  }
+
+  .dj-nav-link:last-child {
+    border-bottom: 0;
+  }
+
+  .dj-nav-link.is-active {
+    background: #edf2eb;
+    border-radius: 5px;
+  }
+
+  .dj-nav-link.is-active::after {
+    display: none;
+  }
+
+}
+
+
+/* Small screens */
+
+@media (max-width: 480px) {
+
+  .dj-nav-container {
+    min-height: 64px;
+    padding: 0 12px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .dj-brand {
+    gap: 6px;
+  }
+
+  .dj-brand-mark {
+    width: 28px;
+    height: 28px;
+  }
+
+  .dj-brand-mark svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .dj-brand-name {
+    font-size: 19px;
+  }
+
+  .dj-nav-actions {
+    gap: 6px;
+  }
+
+  .dj-language-switch {
+    padding: 2px;
+  }
+
+  .dj-language-switch button {
+    min-width: 30px;
+    min-height: 36px;
+    padding: 5px 6px;
+    font-size: 11px;
+  }
+
+  .dj-sign-in,
+  .dj-nav-actions .dj-sign-out {
+    min-height: 40px;
+    padding: 8px;
+    font-size: 12px;
+  }
+
+  .dj-nav-actions .dj-menu-toggle {
+    width: 40px;
+    height: 40px;
+    padding: 7px;
+  }
+
+  .dj-nav-links {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+}
