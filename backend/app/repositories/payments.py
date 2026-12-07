@@ -18,7 +18,7 @@ def get_payment_for_agreement(agreement_id: UUID, user_id: UUID) -> Optional[dic
     response = (
         get_supabase()
         .table(TABLE)
-        .select("*, agreements!payments_agreement_id_fkey(user_id)")
+        .select("*, agreements!payments_agreement_id_fkey!inner(user_id)")
         .eq("agreement_id", str(agreement_id))
         .eq("agreements.user_id", str(user_id))
         .limit(1)
@@ -66,7 +66,7 @@ def list_outstanding_payments(user_id: UUID) -> list[dict]:
         get_supabase()
         .table(TABLE)
         .select(
-            "*, agreements!payments_agreement_id_fkey("
+            "*, agreements!payments_agreement_id_fkey!inner("
             "id, user_id, "
             "agreement_versions!agreements_current_version_id_fkey(job_title)"
             ")"
