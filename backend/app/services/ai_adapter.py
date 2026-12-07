@@ -125,11 +125,10 @@ def _map_ai_error(exc: Exception) -> HTTPException:
     if isinstance(exc, InvalidInputError):
         return HTTPException(status_code=422, detail=str(exc) or "Invalid input for AI extraction.")
     # Log the type and any upstream HTTP status only, never the message itself.
-    status = re.search(r"HTTP (\d{3})", str(exc))
     logger.warning(
         "ai_provider_error type=%s upstream_status=%s",
         type(exc).__name__,
-        status.group(1) if status else "none",
+        _upstream_status_of(exc),
     )
     return HTTPException(status_code=503, detail=SERVICE_UNAVAILABLE_DETAIL)
 
@@ -151,10 +150,15 @@ def _call_ai_engine(fn, *args, **kwargs):
     except Exception as exc:
         # The factory itself failed (e.g. ProviderConfigurationError when a
         # mock provider is configured but real AI was required). Log the
-        # error type only — never the message, which could echo a key.
+        # error type + upstream status only — never the message, which could
+        # echo a key.
         if isinstance(exc, _ai_errors()):
             raise _map_ai_error(exc) from None
-        logger.warning("ai_provider_error type=%s", type(exc).__name__)
+        logger.warning(
+            "ai_provider_error type=%s upstream_status=%s",
+            type(exc).__name__,
+            _upstream_status_of(exc),
+        )
         raise HTTPException(status_code=503, detail=SERVICE_UNAVAILABLE_DETAIL) from None
 
     result = _run_with_timeout(fn, *args, **kwargs)
@@ -165,9 +169,19 @@ def _call_ai_engine(fn, *args, **kwargs):
     if isinstance(result, BaseException):
         if isinstance(result, _ai_errors()):
             raise _map_ai_error(result) from None
-        logger.warning("ai_provider_error type=%s", type(result).__name__)
+        logger.warning(
+            "ai_provider_error type=%s upstream_status=%s",
+            type(result).__name__,
+            _upstream_status_of(result),
+        )
         raise HTTPException(status_code=503, detail=SERVICE_UNAVAILABLE_DETAIL) from None
     return result
+
+
+def _upstream_status_of(exc: BaseException) -> str:
+    """Extract an upstream HTTP status for logging; class name + status only."""
+    status = re.search(r"HTTP (\d{3})", str(exc))
+    return status.group(1) if status else "none"
 
 
 def _validate_job_fields_payload(result) -> JobFields:
