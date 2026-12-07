@@ -20,8 +20,7 @@ The backend runs on a free instance, so the first request after a quiet period c
 3. Create an agreement and share a confirmation link with the hirer.
 4. Check later messages for changes, and keep the history and payments.
 
-ILMU extracts the job details from messages. Warning-sign rules, clarification messages and change
-comparison are deterministic code.
+ILMU extracts job details from messages, understands which terms a later message proposes to change, and drafts clarification and negotiation messages. Warning-sign rules, missing-field checks and the change comparison itself (old vs new values, money maths) are deterministic code. If the AI is unavailable, clarification falls back to a fixed template.
 
 WhatsApp: the webhook is built, but the web app is the supported way to use Dah Janji and does not
 depend on it. See [docs/integrations.md](docs/integrations.md).

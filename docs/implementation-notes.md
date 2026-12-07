@@ -1,5 +1,7 @@
 # Implementation notes — deviations from the SRS
 
+*Updated 7 December 2026.*
+
 Written so each item can be pasted straight into the SRS. The SRS remains
 the source of truth for intent; these notes record where the running system
 differs, with the reason.
@@ -8,15 +10,23 @@ differs, with the reason.
 
 **SRS Section 10.3 assigns** `identify_missing_fields()` and
 `assess_scam_risk()` **to the AI module** — our implementation differs.
-As implemented:
+The split below is agreed by the team. As implemented:
 
 - Missing-field detection uses a configurable required-field list in the
   backend (`required_fields` in `app/core/config.py`).
 - Explicit scam indicators are deterministic rules in the backend
   (`app/services/risk.py`).
-- The AI engine owns extraction and future AI-assisted analysis, and is
-  called only through the AI service adapter (`services/ai_adapter.py`).
-- This split is pending team confirmation.
+- Change analysis uses `ai_engine.extract_proposed_changes` to understand
+  which fields a message proposes (relative edits such as "tambah 1 jam"
+  resolved to absolute values), while the backend's `detect_changes` does
+  all comparison, classification and money maths.
+- Clarification and negotiation messages use
+  `ai_engine.generate_clarification` / `generate_negotiation_message`
+  (`mode` field on `POST /jobs/{id}/clarification`). In real mode,
+  clarification falls back to the deterministic template on AI failure and
+  negotiation returns 503.
+- The AI engine owns extraction and AI-assisted analysis, and is called only
+  through the AI service adapter (`services/ai_adapter.py`).
 
 ## 2. Legal routing implemented, verified-content-only (FR-049)
 
