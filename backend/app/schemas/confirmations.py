@@ -42,6 +42,7 @@ class ConfirmView(BaseModel):
     responsibilities: Optional[str] = None
     payment_amount: MoneyField = None  # serialized with exactly 2 decimals
     payment_unit: Optional[PaymentUnit] = None
+    currency: Optional[str] = None
     payment_method: Optional[PaymentMethod] = None
     payment_deadline: Optional[str] = None
     version_number: int

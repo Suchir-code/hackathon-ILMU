@@ -55,6 +55,7 @@ PUBLIC_VIEW_FIELDS = [
     "responsibilities",
     "payment_amount",
     "payment_unit",
+    "currency",
     "payment_method",
     "payment_deadline",
 ]
