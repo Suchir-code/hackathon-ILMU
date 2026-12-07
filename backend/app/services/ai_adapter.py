@@ -237,16 +237,17 @@ def extract(text: str, today: Optional[str] = None) -> JobFields:
     result = _validate_job_fields_payload(_call_ai_engine(_call))
     result = stand_ins.restore_fields(result) if stand_ins else result
     result = _check_work_date(_apply_clear_values(result, clear), text, today)
+    result = _fill_blanks(result, own)
     if result.payment_deadline is None and result.work_date and simple_fields.pays_same_day(text):
         result = result.model_copy(update={"payment_deadline": result.work_date})
-    return _fill_blanks(result, own)
+    return result
 
 
-_FILLABLE = ("job_title", "work_location", "hiring_party", "worker_name")
+_FILLABLE = ("job_title", "work_location", "hiring_party", "worker_name", "work_date")
 
 
 def _fill_blanks(fields: JobFields, own: dict) -> JobFields:
-    """Use our own reader's title, place and names where the AI gave none."""
+    """Use our own reader's title, place, names and clear date where the AI gave none."""
     updates = {n: own[n] for n in _FILLABLE if own.get(n) and getattr(fields, n) is None}
     if not updates:
         return fields

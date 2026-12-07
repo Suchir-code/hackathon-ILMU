@@ -67,3 +67,8 @@ def test_incomplete_result_is_not_enough_to_skip():
     assert not is_complete(read("Upah RM85", TUESDAY))
     assert is_complete(read("Jaga booth kat Ipoh 10am-6pm, RM85", TUESDAY))
     assert read("Jaga booth kat Ipoh 10am-6pm, RM85")["start_time"] == time(10)
+
+
+def test_clear_date_fills_a_blank_ai_date(monkeypatch):
+    result, _ = _extract(monkeypatch, False, {"work_date": None})
+    assert result.work_date == date(2026, 12, 11)
