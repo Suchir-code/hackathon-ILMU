@@ -41,6 +41,7 @@ from fastapi import HTTPException
 from app.core.config import get_settings
 from app.schemas.job import JobFields
 from app.services.masking import mask_contacts
+from app.services.pseudonymise import Pseudonymiser
 
 logger = logging.getLogger("dahjanji.ai")
 
@@ -218,13 +219,16 @@ def extract(text: str, today: Optional[str] = None) -> JobFields:
         return mock_extract(text)
 
     text = mask_contacts(text)  # the AI does not need contact details
+    stand_ins = _stand_ins()
+    if stand_ins:
+        text = stand_ins.mask_text(text)
 
     def _call():
         provider = get_provider()
         return provider.extract_job_information(text, today)
 
-    result = _call_ai_engine(_call)
-    return _validate_job_fields_payload(result)
+    result = _validate_job_fields_payload(_call_ai_engine(_call))
+    return stand_ins.restore_fields(result) if stand_ins else result
 
 
 def extract_proposed_changes(
@@ -249,14 +253,23 @@ def extract_proposed_changes(
         return mock_extract(text)
 
     text = mask_contacts(text)  # the AI does not need contact details
+    stand_ins = _stand_ins()
+    if stand_ins:
+        confirmed = stand_ins.mask_fields(confirmed)
+        text = stand_ins.mask_text(text)
 
     def _call():
         import ai_engine
 
         return ai_engine.extract_proposed_changes(confirmed, text, today, require_real=True)
 
-    result = _call_ai_engine(_call)
-    return _validate_job_fields_payload(result)
+    result = _validate_job_fields_payload(_call_ai_engine(_call))
+    return stand_ins.restore_fields(result) if stand_ins else result
+
+
+def _stand_ins() -> Optional[Pseudonymiser]:
+    """A fresh name/address swapper for one AI call, or None when switched off."""
+    return Pseudonymiser() if get_settings().mask_names_for_ai else None
 
 
 _MESSAGE_MAX_LENGTH = 2000
@@ -282,6 +295,12 @@ def generate_message(
     settings = get_settings()
     if settings.use_mock_ai:
         raise _MockModeUnsupported()
+
+    stand_ins = _stand_ins()
+    if stand_ins:
+        fields = stand_ins.mask_fields(fields)
+        if intention:
+            intention = stand_ins.mask_text(intention)
 
     def _call():
         import ai_engine
@@ -309,7 +328,7 @@ def generate_message(
     if stripped.startswith("{") or stripped.startswith("["):
         logger.warning("ai_invalid_message_wrapper")
         raise HTTPException(status_code=502, detail=INVALID_RESPONSE_DETAIL)
-    return message
+    return stand_ins.restore(message) if stand_ins else message
 
 
 class _MockModeUnsupported(Exception):
