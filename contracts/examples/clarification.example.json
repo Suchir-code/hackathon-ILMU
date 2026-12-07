@@ -1,0 +1,8 @@
+{
+  "job_id": "7c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+  "language": "ms",
+  "message": "Assalamualaikum / selamat sejahtera. Terima kasih atas tawaran kerja ini.\n\nSebelum saya mula, boleh saya tanya beberapa butiran yang belum dinyatakan:\n\n- Tarikh akhir bayaran:\n\nTerima kasih! Setelah saya ada maklumat ni, saya boleh sahkan terus.",
+  "missing_fields": [
+    "payment_deadline"
+  ]
+}

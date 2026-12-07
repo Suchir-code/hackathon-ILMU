@@ -1,0 +1,117 @@
+{
+  "description": "Exactly the profile fields \u2014 nothing else leaks (no email, no ids).",
+  "properties": {
+    "display_name": {
+      "anyOf": [
+        {
+          "maxLength": 100,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Display Name"
+    },
+    "preferred_language": {
+      "anyOf": [
+        {
+          "enum": [
+            "ms",
+            "en"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Preferred Language"
+    },
+    "is_citizen_pr": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Is Citizen Pr"
+    },
+    "worker_type": {
+      "anyOf": [
+        {
+          "enum": [
+            "per_job",
+            "part_time_employee"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Worker Type"
+    },
+    "via_platform": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Via Platform"
+    },
+    "service_category": {
+      "anyOf": [
+        {
+          "enum": [
+            "acting",
+            "film_production",
+            "music",
+            "aesthetic",
+            "translation",
+            "journalism",
+            "prenatal_postnatal_care",
+            "elderly_palliative_rehab_care",
+            "photography_videography",
+            "other"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Service Category"
+    },
+    "work_region": {
+      "anyOf": [
+        {
+          "enum": [
+            "peninsular_labuan",
+            "sabah",
+            "sarawak"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Work Region"
+    }
+  },
+  "title": "UserProfile",
+  "type": "object"
+}

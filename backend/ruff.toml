@@ -1,0 +1,14 @@
+# Ruff configuration for the backend. Run: ruff check .
+line-length = 100
+target-version = "py312"
+
+extend-exclude = [".venv", "scripts/smoke_test.py"]
+
+[lint]
+# Keep it minimal and uncontroversial: correctness and style basics that
+# won't fight the existing code. Formatting is handled by editors/pre-commit
+# later if the team wants ruff format too.
+select = ["E", "F", "W", "I", "B"]
+
+[lint.isort]
+known-first-party = ["app"]

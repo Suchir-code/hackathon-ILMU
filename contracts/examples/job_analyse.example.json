@@ -1,0 +1,36 @@
+{
+  "job_id": "7c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+  "fields": {
+    "job_title": "Event crew for a wedding",
+    "job_description": "Setup, usher, and cleanup for a wedding reception",
+    "hiring_party": "Encik Faiz (Faiz Events)",
+    "worker_name": "Aina",
+    "work_date": "2026-12-13",
+    "start_time": "08:00",
+    "end_time": "18:00",
+    "working_duration": "10 hours",
+    "work_location": "Dewan Seri Kembangan",
+    "responsibilities": "Wear black shirt, arrive 7:45am",
+    "payment_amount": "120.00",
+    "payment_unit": "day",
+    "currency": "MYR",
+    "payment_method": "bank_transfer",
+    "payment_deadline": null,
+    "additional_terms": "bayar lepas event",
+    "benefits": null,
+    "source_quotes": {
+      "payment_amount": "RM120 sehari",
+      "additional_terms": "bayar lepas event"
+    },
+    "uncertain_fields": [
+      "payment_deadline"
+    ]
+  },
+  "missing_fields": [
+    "payment_deadline"
+  ],
+  "risk_assessment": {
+    "assessment_status": "no_warning_signs_identified",
+    "indicators": []
+  }
+}

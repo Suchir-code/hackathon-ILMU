@@ -1,0 +1,16 @@
+{
+  "description": "POST /agreements/{id}/changes/analyse \u2014 the new message from the\nhiring party that may revise the agreed terms.",
+  "properties": {
+    "text": {
+      "maxLength": 10000,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+    }
+  },
+  "required": [
+    "text"
+  ],
+  "title": "AnalyseChangesRequest",
+  "type": "object"
+}

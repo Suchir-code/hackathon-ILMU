@@ -8,6 +8,26 @@ import { Card } from '../components/Card';
 import { Feedback } from '../components/Feedback';
 
 type Mode = 'text' | 'image' | 'voice';
+type SpeechError = 'unsupported' | 'denied' | 'missing-microphone' | 'no-speech' | 'network' | 'interrupted' | 'failed';
+
+type SpeechResult = { isFinal: boolean; [index: number]: { transcript: string } };
+type SpeechResultEvent = Event & { results: { length: number; [index: number]: SpeechResult } };
+type SpeechRecognitionLike = {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((event: SpeechResultEvent) => void) | null;
+  onerror: ((event: Event & { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
+
+type SpeechWindow = Window & {
+  SpeechRecognition?: new () => SpeechRecognitionLike;
+  webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+};
 
 export function JobSubmission({
   onJob,
@@ -20,12 +40,90 @@ export function JobSubmission({
   const [preview, V] = useState('');
   const [dragging, setDragging] = useState(false);
   const [fileError, setFileError] = useState('');
+  const [voiceInput, setVoiceInput] = useState<'speak' | 'upload'>('speak');
+  const [speechLanguage, setSpeechLanguage] = useState('ms-MY');
+  const [listening, setListening] = useState(false);
+  const [speechError, setSpeechError] = useState<SpeechError | null>(null);
+  const [interimTranscript, setInterimTranscript] = useState('');
 
   const fileInput = useRef<HTMLInputElement>(null);
+  const recognition = useRef<SpeechRecognitionLike | null>(null);
 
   const a = useAction();
   const nav = useNavigate();
   const { t } = useUI();
+
+  function stopListening(abort = false) {
+    if (recognition.current) {
+      if (abort) recognition.current.abort();
+      else recognition.current.stop();
+      recognition.current = null;
+    }
+    setListening(false);
+    setInterimTranscript('');
+  }
+
+  function startListening() {
+    const SpeechRecognition = (window as SpeechWindow).SpeechRecognition
+      ?? (window as SpeechWindow).webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      setSpeechError('unsupported');
+      return;
+    }
+
+    setSpeechError(null);
+    setInterimTranscript('');
+    T('');
+
+    try {
+      const instance = new SpeechRecognition();
+      instance.lang = speechLanguage;
+      instance.interimResults = true;
+      instance.continuous = true;
+      instance.onresult = event => {
+        let finalText = '';
+        let interimText = '';
+        for (let index = 0; index < event.results.length; index += 1) {
+          const result = event.results[index];
+          if (result.isFinal) finalText += result[0].transcript;
+          else interimText += result[0].transcript;
+        }
+        T(`${finalText}${interimText}`.trimStart().slice(0, 10000));
+        setInterimTranscript(interimText);
+      };
+      instance.onerror = event => {
+        const errors: Record<string, SpeechError> = {
+          'not-allowed': 'denied',
+          'service-not-allowed': 'denied',
+          'audio-capture': 'missing-microphone',
+          'no-speech': 'no-speech',
+          network: 'network',
+          aborted: 'interrupted',
+        };
+        setSpeechError(errors[event.error] ?? 'failed');
+        setListening(false);
+        recognition.current = null;
+      };
+      instance.onend = () => {
+        setListening(false);
+        setInterimTranscript('');
+        recognition.current = null;
+      };
+      recognition.current = instance;
+      instance.start();
+      setListening(true);
+    } catch {
+      recognition.current = null;
+      setListening(false);
+      setSpeechError('failed');
+    }
+  }
+
+  useEffect(() => () => {
+    recognition.current?.abort();
+    recognition.current = null;
+  }, []);
 
   useEffect(() => {
     V('');
@@ -116,6 +214,8 @@ export function JobSubmission({
           description: 'MP3, M4A, WAV, OGG',
       },
   ];
+
+  const usesTextInput = mode === 'text' || (mode === 'voice' && voiceInput === 'speak');
 
   const steps = [
       t('Tawaran', 'Submit'),
@@ -209,6 +309,7 @@ export function JobSubmission({
                       aria-pressed={mode === tab.value}
                       disabled={a.busy}
                       onClick={() => {
+                          stopListening(true);
                           M(tab.value);
                           removeFile();
                           setDragging(false);
@@ -348,8 +449,103 @@ export function JobSubmission({
             </div>
 
           </>
+        ) : mode === 'voice' && voiceInput === 'speak' ? (
+          <section className="speech-input" aria-labelledby="speech-heading">
+            <div className="speech-mode-switch" role="group" aria-label={t('Kaedah input suara', 'Voice input method')}>
+              <button type="button" className="speech-mode-active" onClick={() => { stopListening(true); setVoiceInput('speak'); }}>
+                {t('Bercakap terus', 'Speak directly')}
+              </button>
+              <button type="button" className="secondary" onClick={() => { stopListening(true); setVoiceInput('upload'); }}>
+                {t('Muat naik rakaman', 'Upload recording')}
+              </button>
+            </div>
+
+            <div className="speech-heading-row">
+              <div>
+                <h3 id="speech-heading">{t('Cakap, kami taipkan', 'Speak and we’ll transcribe')}</h3>
+                <p className="muted">{t('Pilih bahasa pertuturan sebelum mula.', 'Choose the spoken language before you start.')}</p>
+              </div>
+              <label className="speech-language">
+                <span>{t('Bahasa', 'Language')}</span>
+                <select value={speechLanguage} disabled={listening} onChange={event => setSpeechLanguage(event.target.value)}>
+                  <option value="ms-MY">Bahasa Melayu</option>
+                  <option value="en-MY">English</option>
+                </select>
+              </label>
+            </div>
+
+            <div className={`speech-recorder ${listening ? 'is-listening' : ''}`}>
+              <button
+                type="button"
+                className={`speech-mic ${listening ? 'is-listening' : ''}`}
+                onClick={() => listening ? stopListening() : startListening()}
+                aria-label={listening ? t('Hentikan rakaman', 'Stop listening') : t('Mula bercakap', 'Start speaking')}
+              >
+                {listening ? (
+                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" /></svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8" /></svg>
+                )}
+              </button>
+              <div className="speech-recorder-copy" aria-live="polite">
+                <strong>{listening ? t('Sedang mendengar...', 'Listening...') : text ? t('Semak transkrip anda', 'Review your transcript') : t('Tekan mikrofon untuk mula', 'Tap the microphone to begin')}</strong>
+                <span>{listening ? t('Bercakap dengan jelas. Tekan butang untuk berhenti.', 'Speak clearly. Select the button when you’re done.') : t('Teks akan muncul di bawah dan boleh disunting.', 'Your words will appear below and can be edited.')}</span>
+              </div>
+              {listening && <span className="speech-pulse" aria-hidden="true" />}
+            </div>
+
+            {speechError && (
+              <p className="speech-error" role="alert">
+                {speechError === 'unsupported' && t('Pengesanan suara tidak disokong oleh pelayar ini. Anda boleh menaip transkrip atau memuat naik rakaman.', 'Speech recognition is not supported in this browser. You can type a transcript or upload a recording.')}
+                {speechError === 'denied' && t('Akses mikrofon ditolak. Benarkan mikrofon dalam tetapan pelayar, atau taip mesej / muat naik rakaman.', 'Microphone access was denied. Allow microphone access in browser settings, or type the message / upload a recording.')}
+                {speechError === 'missing-microphone' && t('Mikrofon tidak ditemui. Sambungkan mikrofon atau gunakan pilihan teks dan muat naik.', 'No microphone was found. Connect one, or use text input and upload instead.')}
+                {speechError === 'no-speech' && t('Tiada pertuturan dikesan. Cuba lagi di tempat yang lebih senyap.', 'No speech was detected. Try again in a quieter place.')}
+                {speechError === 'network' && t('Perkhidmatan pengecaman suara tidak dapat dicapai. Cuba lagi atau muat naik rakaman.', 'The speech recognition service could not be reached. Try again or upload a recording.')}
+                {speechError === 'interrupted' && t('Pengecaman suara terganggu. Cuba mulakan semula.', 'Speech recognition was interrupted. Please try again.')}
+                {speechError === 'failed' && t('Pengecaman suara gagal dimulakan. Cuba lagi atau gunakan pilihan lain.', 'Speech recognition could not start. Try again or use another option.')}
+              </p>
+            )}
+
+            <label className="speech-transcript-label">
+              <span>{t('Transkrip tawaran kerja', 'Job offer transcript')}</span>
+              {interimTranscript && <small aria-live="polite">{t('Sedang ditranskripsikan', 'Transcribing')}</small>}
+              <textarea
+                className="speech-transcript"
+                value={text}
+                maxLength={10000}
+                onChange={event => T(event.target.value)}
+                placeholder={t('Transkrip akan dipaparkan di sini. Anda juga boleh menaip atau membetulkannya.', 'Your transcript will appear here. You can also type or edit it.')}
+                aria-label={t('Transkrip boleh disunting', 'Editable transcript')}
+              />
+              <small className="muted">{text.length.toLocaleString()} / 10,000</small>
+            </label>
+
+            <div className="speech-actions">
+              <button type="button" className="secondary" disabled={!text && !speechError} onClick={() => { stopListening(); T(''); setSpeechError(null); }}>
+                {t('Kosongkan', 'Clear')}
+              </button>
+              {!listening && <button type="button" className="secondary" onClick={startListening}>{t('Cuba lagi', 'Try again')}</button>}
+              <button type="button" className="speech-upload-link" onClick={() => { stopListening(true); setVoiceInput('upload'); }}>
+                {t('Atau muat naik rakaman', 'Or upload a recording')}
+              </button>
+            </div>
+
+            <p className="speech-privacy-note">
+              {t('Nota privasi: pengecaman suara dalam pelayar mungkin menghantar audio ke perkhidmatan pengecaman luaran. Semak dan betulkan transkrip sebelum analisis.', 'Privacy: browser speech recognition may send audio to an external recognition service. Review and correct the transcript before analysis.')}
+            </p>
+            <p className="speech-accuracy-warning" role="note">
+              <strong>{t('Semak ketepatan transkrip', 'Check transcription accuracy')}</strong>{' '}
+              {t('Pengecaman suara boleh tersilap, terutama untuk nama, jumlah bayaran dan bahasa bercampur. Betulkan teks sebelum analisis. Jika transkrip tidak tepat, muat naik fail audio untuk pilihan transkripsi lain.', 'Speech recognition can make mistakes, especially with names, payment amounts and mixed languages. Correct the text before analysis. If it is inaccurate, upload the audio file for another transcription option.')}
+            </p>
+          </section>
         ) : (
           <div className="upload-section">
+            {mode === 'voice' && (
+              <div className="speech-mode-switch" role="group" aria-label={t('Kaedah input suara', 'Voice input method')}>
+                <button type="button" className="secondary" onClick={() => setVoiceInput('speak')}>{t('Bercakap terus', 'Speak directly')}</button>
+                <button type="button" className="speech-mode-active" onClick={() => setVoiceInput('upload')}>{t('Muat naik rakaman', 'Upload recording')}</button>
+              </div>
+            )}
             <h3>
               {mode === 'image'
                 ? t(
@@ -608,73 +804,37 @@ export function JobSubmission({
             className="dj-submit-button"
             disabled={
                 a.busy ||
-                (mode === 'text'
+                listening ||
+                (usesTextInput
                     ? !text.trim() || text.length > 10000
                     : !file || !!fileError)
             }
             onClick={() =>
                 a.run(async () => {
-                    if (mode === 'text' && !text.trim()) {
-                        throw Error(
-                            t(
-                                'Masukkan mesej tawaran kerja.',
-                                'Enter a job message.'
-                            )
-                        );
+                    if (usesTextInput && !text.trim()) {
+                        throw Error(t('Masukkan mesej tawaran kerja.', 'Enter a job message.'));
                     }
-
-                    if (mode === 'text' && text.length > 10000) {
-                        throw Error(
-                            t(
-                                'Mesej tidak boleh melebihi 10,000 aksara.',
-                                'Message must not exceed 10,000 characters.'
-                            )
-                        );
+                    if (usesTextInput && text.length > 10000) {
+                        throw Error(t('Mesej tidak boleh melebihi 10,000 aksara.', 'Message must not exceed 10,000 characters.'));
                     }
-
-                    if (
-                        mode !== 'text' &&
-                        (!file || !validFile(file))
-                    ) {
+                    if (!usesTextInput && (!file || !validFile(file))) {
                         throw Error(
                             mode === 'image'
-                                ? t(
-                                    'Pilih imej PNG, JPG atau WEBP sehingga 5 MB.',
-                                    'Select a PNG, JPG or WEBP image up to 5 MB.'
-                                )
-                                : t(
-                                    'Pilih audio OGG, MP3, M4A atau WAV sehingga 10 MB.',
-                                    'Select OGG, MP3, M4A or WAV audio up to 10 MB.'
-                                )
+                                ? t('Pilih imej PNG, JPG atau WEBP sehingga 5 MB.', 'Select a PNG, JPG or WEBP image up to 5 MB.')
+                                : t('Pilih audio OGG, MP3, M4A atau WAV sehingga 10 MB.', 'Select OGG, MP3, M4A or WAV audio up to 10 MB.')
                         );
                     }
-
-                    onJob(
-                        await api.analyse(
-                            text,
-                            mode === 'text' ? null : file
-                        )
-                    );
-
+                    onJob(await api.analyse(text, usesTextInput ? null : file));
                     nav('/jobs/review');
                 })
             }
         >
             <span>
                 {a.busy
-                    ? t(
-                        'Sedang menganalisis...',
-                        'Analysing your offer...'
-                    )
-                    : t(
-                        'Semak tawaran saya',
-                        'Review my offer'
-                    )}
+                    ? t('Sedang menganalisis...', 'Analysing your offer...')
+                    : t('Semak tawaran saya', 'Review my offer')}
             </span>
-
-            {!a.busy && (
-                <span aria-hidden="true">→</span>
-            )}
+            {!a.busy && <span aria-hidden="true">→</span>}
         </button>
 
         <Feedback a={a} />

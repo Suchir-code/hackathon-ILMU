@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dah-janji-ai-engine"
+version = "0.1.0"
+description = "Provider-independent AI foundation for Dah Janji"
+requires-python = ">=3.10"
+dependencies = ["pydantic>=2.7", "pydantic-settings>=2.3", "httpx>=0.27"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[tool.setuptools.packages.find]
+include = ["ai_engine*"]
+
+[tool.setuptools.package-data]
+ai_engine = ["evaluations/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["ai_engine/tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

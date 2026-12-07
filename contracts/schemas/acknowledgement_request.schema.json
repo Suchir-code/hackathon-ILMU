@@ -1,0 +1,33 @@
+{
+  "description": "POST /agreements/{id}/acknowledgements \u2014 the WORKER's own record of the\nhiring party's acknowledgement (e.g. a screenshot reference). Distinct\nfrom platform_link confirmation; responses label it user_submitted.",
+  "properties": {
+    "text": {
+      "anyOf": [
+        {
+          "maxLength": 2000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Text"
+    },
+    "evidence_reference": {
+      "anyOf": [
+        {
+          "maxLength": 500,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Evidence Reference"
+    }
+  },
+  "title": "AcknowledgementRequest",
+  "type": "object"
+}

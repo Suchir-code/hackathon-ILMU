@@ -1,0 +1,25 @@
+{
+  "description": "POST /agreements/{id}/confirmation \u2014 the raw token appears exactly\nonce, in confirm_url. It is not stored and not logged.",
+  "properties": {
+    "confirm_url": {
+      "title": "Confirm Url",
+      "type": "string"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+    },
+    "confirmation_method": {
+      "default": "platform_link",
+      "title": "Confirmation Method",
+      "type": "string"
+    }
+  },
+  "required": [
+    "confirm_url",
+    "expires_at"
+  ],
+  "title": "ConfirmationLinkResponse",
+  "type": "object"
+}
