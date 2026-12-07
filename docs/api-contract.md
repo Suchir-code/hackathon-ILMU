@@ -267,22 +267,34 @@ Returns the same shape as the analyse response. `404 {"detail": "Job not found."
 
 ### POST /api/v1/jobs/{job_id}/clarification (**auth**)
 
-Generates a polite, editable message the worker can send to the hiring party asking for the missing details. Body: `{"language": "ms" | "en"}` (default `ms`).
+Generates an editable message the worker can send to the hiring party. Body:
+
+```json
+{"language": "ms" | "en", "mode": "clarification" | "negotiation"}
+```
+
+`language` defaults to `ms`; `mode` defaults to `"clarification"` (FR-021 — existing callers sending no mode keep the clarification behavior; `"negotiation"` asks for better terms using only the job's own stated values, never invented ones).
 
 ```json
 {
   "job_id": "...",
   "language": "ms",
+  "mode": "clarification",
   "message": "Assalamualaikum ... \n- Tarikh akhir bayaran:\n...",
   "missing_fields": ["payment_deadline"]
 }
 ```
 
-The template lists only the missing field labels with human-readable names — it never invents values. `404` for missing or other users' jobs.
+Behavior by mode (real-AI mode generates the message via ai_engine; mock mode uses the deterministic template):
+
+- **clarification**: AI failure falls back to the deterministic template — still `200`. The message lists only missing-field labels; it never invents values.
+- **negotiation**: AI failure → `503 {"detail": "AI service is unavailable. Please try again."}` (there is no deterministic negotiation template). In mock mode (`USE_MOCK_AI=true`) negotiation is always `503` — it needs a real AI key.
+
+`404` for missing or other users' jobs.
 
 ### AI integration notes
 
-The backend delegates extraction to the `ai_engine` package (`USE_MOCK_AI=false`), passing `today` (Asia/Kuala_Lumpur, `YYYY-MM-DD`) so relative phrases like "Sabtu ni" resolve. AI failures map to: `422` invalid input, `503 {"detail": "AI service is unavailable. Please try again."}` (provider error or >20s timeout), `502 {"detail": "AI returned an invalid response."}` (output failed validation). On any AI failure nothing is saved.
+The backend delegates to the `ai_engine` package (`USE_MOCK_AI=false`), passing `today` (Asia/Kuala_Lumpur, `YYYY-MM-DD`) so relative phrases like "Sabtu ni" resolve. This covers job extraction, **change-message understanding** (`extract_proposed_changes`: the AI decides which fields the message proposes and resolves relative edits like "tambah 1 jam" to absolute values — the backend's deterministic comparator still computes all differences and classifications), and **clarification/negotiation messages**. AI failures map to: `422` invalid input, `503 {"detail": "AI service is unavailable. Please try again."}` (provider error, misconfiguration, or >20s timeout), `502 {"detail": "AI returned an invalid response."}` (output failed validation). On any AI failure in the analysis pipeline nothing is saved.
 
 ---
 
@@ -413,7 +425,7 @@ The two public `/confirm/{token}` endpoints allow 20 requests per minute per IP;
 
 Body: `{"text": "..."}` (1–10,000 chars) — a new message from the hiring party that may revise the agreed terms. Requires a confirmed version; otherwise `409 {"detail": "No confirmed version to compare against."}`.
 
-The pipeline: mask → AI extraction (TODO: delegate to ai_engine's `extract_proposed_changes` when available) → deterministic comparison against the latest confirmed version. **Only fields the new message actually states participate** — omitted or repeated terms are never changes (E2E-009). Money compares as Decimal, strings trimmed and case-insensitive.
+The pipeline: mask → **AI understanding** (ai_engine's `extract_proposed_changes`: which fields the message proposes, with relative edits like "tambah 1 jam" resolved to absolute values) → **deterministic comparison** against the latest confirmed version (the backend computes all differences, classifications and money math — the AI is never trusted for numbers). **Only fields the message actually states participate** — omitted or repeated terms are never changes (E2E-009). Money compares as Decimal, strings trimmed and case-insensitive. AI failure → `503`/`502` with nothing saved (see AI integration notes).
 
 Response when changes exist:
 

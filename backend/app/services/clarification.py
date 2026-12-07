@@ -1,14 +1,23 @@
-"""Clarification request templates (FR-016 / FR-017).
+"""Clarification and negotiation messages (FR-016 / FR-017 / FR-021).
 
-Builds a polite, editable message the worker can send to the hiring party to
-fill in the job's missing fields. Template only — we never invent values.
-TODO: delegate to ai_engine.generate_clarification once the AI teammate
-ships it; the field list and "never invent values" rule stay the same.
+Two modes:
+  * clarification — a polite, editable message asking the hiring party for
+    the missing fields.
+  * negotiation — the worker asks for better terms (e.g. higher pay).
+
+Real-AI mode delegates to ai_engine's generate_clarification /
+generate_negotiation_message through the adapter; on AI failure the
+clarification mode falls back to the deterministic template below.
+Mock mode (USE_MOCK_AI=true) always uses the template. In every mode the
+rule is the same: never invent values.
 """
 
+import logging
 from typing import Optional
 
 from app.schemas.job import JobFields, compute_missing_fields
+
+logger = logging.getLogger("dahjanji.clarification")
 
 # Human-readable labels for every field that can appear in missing_fields.
 FIELD_LABELS = {
@@ -87,3 +96,71 @@ def build_clarification(
         CLOSINGS[language],
     ]
     return "\n".join(lines)
+
+
+def _negotiation_intention(fields: JobFields, language: str) -> str:
+    """Build the worker's intention from the job's OWN fields — never invent
+    values. Stated plainly so the AI (and the message) can only reference
+    what the job actually says."""
+    parts = []
+    if fields.payment_amount is not None:
+        amount = f"{fields.payment_amount:.2f}"
+        unit = f" per {fields.payment_unit.value}" if fields.payment_unit else ""
+        parts.append(f"current agreed pay RM{amount}{unit}")
+    else:
+        parts.append("no pay agreed yet")
+    if fields.work_date is not None:
+        parts.append(f"work date {fields.work_date.isoformat()}")
+    if fields.work_location:
+        parts.append(f"location {fields.work_location}")
+    if language == "ms":
+        return "Saya mahu runding syarat kerja ini (" + "; ".join(parts) + ")."
+    return "I want to negotiate the terms of this job (" + "; ".join(parts) + ")."
+
+
+def build_message(
+    fields: JobFields,
+    language: str,
+    mode: str = "clarification",
+    required: Optional[list[str]] = None,
+) -> str:
+    """Generate a message: real AI when available, deterministic template
+    otherwise.
+
+    clarification: AI failure (or mock mode) falls back to the template.
+    negotiation: AI failure raises (mapped 503 by the caller) — there is no
+    deterministic negotiation template.
+    """
+    missing = compute_missing_fields(fields, required=required)
+
+    if mode == "negotiation":
+        try:
+            from app.services.ai_adapter import generate_message
+
+            return generate_message(
+                fields,
+                missing,
+                language,
+                mode="negotiation",
+                intention=_negotiation_intention(fields, language),
+            )
+        except Exception as exc:
+            # No template exists for negotiation: re-raise as a 503.
+            from fastapi import HTTPException
+
+            logger.warning("negotiation_ai_failed type=%s", type(exc).__name__)
+            if isinstance(exc, HTTPException):
+                raise
+            raise HTTPException(
+                status_code=503, detail="AI service is unavailable. Please try again."
+            ) from None
+
+    # clarification: try the AI, fall back to the deterministic template.
+    try:
+        from app.services.ai_adapter import generate_message
+
+        return generate_message(fields, missing, language, mode="clarification")
+    except Exception as exc:
+        # Mock mode (no key) or an AI failure: use the template, still 200.
+        logger.warning("clarification_ai_fallback type=%s", type(exc).__name__)
+        return build_clarification(fields, language, required=required)

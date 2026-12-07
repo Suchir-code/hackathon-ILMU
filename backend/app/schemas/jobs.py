@@ -15,9 +15,11 @@ class AnalyseJobRequest(BaseModel):
 
 class ClarificationRequest(BaseModel):
     """POST /jobs/{id}/clarification — generate a message asking the hiring
-    party for the missing details."""
+    party for the missing details (clarification) or negotiating better
+    terms (negotiation, FR-021)."""
 
     language: Literal["ms", "en"] = "ms"
+    mode: Literal["clarification", "negotiation"] = "clarification"
 
 
 class AnalyseJobResponse(BaseModel):

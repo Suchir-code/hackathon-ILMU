@@ -16,7 +16,7 @@ from app.repositories import jobs as jobs_repo
 from app.repositories import risk as risk_repo
 from app.schemas.job import JobFields, RiskAssessment, compute_missing_fields
 from app.schemas.jobs import AnalyseJobRequest, AnalyseJobResponse, ClarificationRequest
-from app.services.clarification import build_clarification
+from app.services.clarification import build_message
 from app.services.job_pipeline import analyse_and_store
 
 logger = logging.getLogger("dahjanji.jobs")
@@ -157,18 +157,22 @@ def clarify_job(
         raise HTTPException(status_code=404, detail="Job not found.")
 
     fields = JobFields.model_validate(submission.get("extracted_fields") or {})
-    message = build_clarification(fields, body.language)
+    # Clarification falls back to the deterministic template when the AI is
+    # unavailable; negotiation has no template and raises 503 instead.
+    message = build_message(fields, body.language, mode=body.mode)
     logger.info(
-        "clarification_generated job_id=%s user_id=%s language=%s",
+        "clarification_generated job_id=%s user_id=%s language=%s mode=%s",
         job_id,
         user_id,
         body.language,
+        body.mode,
     )
     return {
         "job_id": str(job_id),
         "language": body.language,
+        "mode": body.mode,
         "message": message,
         # Read-only copy of what the message asks about, so the frontend can
-        # render the field list without parsing the template.
+        # render the field list without parsing the message.
         "missing_fields": compute_missing_fields(fields),
     }

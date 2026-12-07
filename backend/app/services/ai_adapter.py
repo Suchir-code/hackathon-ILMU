@@ -2,7 +2,8 @@
 
 The backend never imports ai_engine at module import time — that would crash
 whenever the package isn't installed (mock mode, CI, frontend-only checkouts).
-All access is lazy, through get_provider() / extract().
+All access is lazy, through get_provider() / extract() /
+extract_proposed_changes() / generate_message().
 
 Provider selection, in order:
   1. USE_MOCK_AI=true  -> the backend's own mock (no ai_engine at all)
@@ -16,11 +17,16 @@ Provider selection, in order:
 Switching providers is a config change (AI_ENGINE_PROVIDER + key), not a
 code change.
 
-Error mapping (extract):
+Error mapping (every function):
   InvalidInputError            -> 422
   ProviderError (incl. ProviderConfigurationError) / timeout
                                -> 503 {"detail": "AI service is unavailable. Please try again."}
   output that fails validation -> 502 {"detail": "AI returned an invalid response."}
+
+Mock mode (USE_MOCK_AI=true) keeps the pre-ai_engine behaviour exactly:
+extraction returns the fixed sample, change extraction returns an empty
+proposal (no changes), and message generation never runs (callers fall back
+to their deterministic templates).
 """
 
 import logging
@@ -86,17 +92,17 @@ def _ai_errors() -> tuple[type, ...]:
         return ()
 
 
-def _run_with_timeout(provider, text: str, today: Optional[str]):
-    """Call provider.extract_job_information in a worker thread with a hard
-    join timeout. A provider thread that hangs cannot be interrupted in
-    Python — we return control to the request (as a timeout) and let the
-    thread finish or die on its own.
+def _run_with_timeout(fn, *args, **kwargs):
+    """Call fn(*args, **kwargs) in a worker thread with a hard join timeout.
+    A provider thread that hangs cannot be interrupted in Python — we return
+    control to the request (as a timeout) and let the thread finish or die
+    on its own.
     """
     outcome: dict = {}
 
     def _call():
         try:
-            outcome["result"] = provider.extract_job_information(text, today)
+            outcome["result"] = fn(*args, **kwargs)
         except BaseException as exc:  # re-raised by the caller below
             outcome["error"] = exc
 
@@ -120,17 +126,17 @@ def _map_ai_error(exc: Exception) -> HTTPException:
     return HTTPException(status_code=503, detail=SERVICE_UNAVAILABLE_DETAIL)
 
 
-def extract(text: str, today: Optional[str] = None) -> JobFields:
-    """Run extraction and map ai_engine failures to HTTP-shaped errors."""
-    settings = get_settings()
-    if settings.use_mock_ai:
-        # Imported here to avoid the extract <-> adapter circular import.
-        from app.services.extract import mock_extract
-
-        return mock_extract(text)
-
+def _call_ai_engine(fn, *args, **kwargs):
+    """Shared plumbing for every real-mode ai_engine call: provider
+    resolution (fail closed), the 20s timeout wrapper, and the error
+    mapping. Never returns a partial result — either the validated value or
+    an HTTPException. Logs only error class names, never messages or text.
+    """
     try:
-        provider = get_provider()
+        # Fail-closed check only: the fn closures resolve the provider
+        # themselves (inside the timeout wrapper), which is where factory
+        # errors surface for the top-level ai_engine functions.
+        get_provider()
     except AIEngineNotInstalled:
         logger.error("ai_engine not installed; set USE_MOCK_AI=true or install ai_engine")
         raise HTTPException(status_code=503, detail=SERVICE_UNAVAILABLE_DETAIL) from None
@@ -142,7 +148,8 @@ def extract(text: str, today: Optional[str] = None) -> JobFields:
             raise _map_ai_error(exc) from None
         logger.warning("ai_provider_error type=%s", type(exc).__name__)
         raise HTTPException(status_code=503, detail=SERVICE_UNAVAILABLE_DETAIL) from None
-    result = _run_with_timeout(provider, text, today)
+
+    result = _run_with_timeout(fn, *args, **kwargs)
 
     if isinstance(result, TimeoutError):
         logger.warning("ai_timeout after %ss", PROVIDER_TIMEOUT_SECONDS)
@@ -152,7 +159,12 @@ def extract(text: str, today: Optional[str] = None) -> JobFields:
             raise _map_ai_error(result) from None
         logger.warning("ai_provider_error type=%s", type(result).__name__)
         raise HTTPException(status_code=503, detail=SERVICE_UNAVAILABLE_DETAIL) from None
+    return result
 
+
+def _validate_job_fields_payload(result) -> JobFields:
+    """Convert an ai_engine JobFields (or payload dict) into the backend's
+    own model; anything else is a 502."""
     payload = getattr(result, "as_backend_payload", None)
     if callable(payload):
         result = payload()
@@ -164,3 +176,104 @@ def extract(text: str, today: Optional[str] = None) -> JobFields:
     except Exception:
         logger.warning("ai_invalid_payload")
         raise HTTPException(status_code=502, detail=INVALID_RESPONSE_DETAIL) from None
+
+
+def extract(text: str, today: Optional[str] = None) -> JobFields:
+    """Run extraction and map ai_engine failures to HTTP-shaped errors."""
+    settings = get_settings()
+    if settings.use_mock_ai:
+        # Imported here to avoid the extract <-> adapter circular import.
+        from app.services.extract import mock_extract
+
+        return mock_extract(text)
+
+    def _call():
+        provider = get_provider()
+        return provider.extract_job_information(text, today)
+
+    result = _call_ai_engine(_call)
+    return _validate_job_fields_payload(result)
+
+
+def extract_proposed_changes(
+    confirmed: JobFields, text: str, today: Optional[str] = None
+) -> JobFields:
+    """Contextual amendment extraction: the AI understands WHICH fields the
+    message proposes (relative operations already resolved to absolute
+    values by ai_engine); the backend's deterministic comparator still does
+    all comparison, classification and money math.
+
+    Mock mode: an empty proposal (no changes) — same behaviour as before,
+    so unrelated/repeated messages yield "no changes" without a key.
+    """
+    settings = get_settings()
+    if settings.use_mock_ai:
+        # The backend's pre-ai_engine approximation: run full extraction on
+        # the message and let detect_changes' filled-only rule drop unset
+        # fields. The fixed mock returns the same fields every time, so
+        # repeated/unrelated text gives no changes.
+        from app.services.extract import mock_extract
+
+        return mock_extract(text)
+
+    def _call():
+        import ai_engine
+
+        return ai_engine.extract_proposed_changes(confirmed, text, today, require_real=True)
+
+    result = _call_ai_engine(_call)
+    return _validate_job_fields_payload(result)
+
+
+_MESSAGE_MAX_LENGTH = 2000
+
+
+def generate_message(
+    fields: JobFields,
+    missing_fields: list[str],
+    language: str,
+    mode: str = "clarification",
+    intention: Optional[str] = None,
+) -> str:
+    """Generate an editable clarification or negotiation message.
+
+    clarification: ai_engine.generate_clarification(fields, missing_fields,
+        language). negotiation: ai_engine.generate_negotiation_message(
+        fields, intention, language) — the intention is built by the caller
+        from the job's own fields, never invented here.
+
+    Mock mode: raises _MockModeUnsupported so the caller can use its
+    deterministic template (this function has no mock equivalent).
+    """
+    settings = get_settings()
+    if settings.use_mock_ai:
+        raise _MockModeUnsupported()
+
+    def _call():
+        import ai_engine
+
+        if mode == "negotiation":
+            return ai_engine.generate_negotiation_message(
+                fields, intention or "", language, require_real=True
+            )
+        return ai_engine.generate_clarification(fields, missing_fields, language, require_real=True)
+
+    result = _call_ai_engine(_call)
+    # Validate the output: non-empty string, sensible length, no JSON or
+    # markdown wrapper (the AI contract is plain text).
+    if not isinstance(result, str):
+        logger.warning("ai_invalid_response type=%s", type(result).__name__)
+        raise HTTPException(status_code=502, detail=INVALID_RESPONSE_DETAIL)
+    message = result.strip()
+    if not message or len(message) > _MESSAGE_MAX_LENGTH:
+        logger.warning("ai_invalid_message_length")
+        raise HTTPException(status_code=502, detail=INVALID_RESPONSE_DETAIL)
+    stripped = message.strip("` \n\t")
+    if stripped.startswith("{") or stripped.startswith("["):
+        logger.warning("ai_invalid_message_wrapper")
+        raise HTTPException(status_code=502, detail=INVALID_RESPONSE_DETAIL)
+    return message
+
+
+class _MockModeUnsupported(Exception):
+    """Internal: raised in mock mode so callers fall back to templates."""
