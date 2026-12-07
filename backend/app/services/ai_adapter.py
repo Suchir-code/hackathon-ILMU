@@ -40,7 +40,7 @@ from fastapi import HTTPException
 
 from app.core.config import get_settings
 from app.schemas.job import JobFields
-from app.services import relative_dates
+from app.services import relative_dates, simple_fields
 from app.services.masking import mask_contacts
 from app.services.pseudonymise import Pseudonymiser
 
@@ -220,6 +220,7 @@ def extract(text: str, today: Optional[str] = None) -> JobFields:
         return mock_extract(text)
 
     text = mask_contacts(text)  # the AI does not need contact details
+    clear = simple_fields.read(text)
     stand_ins = _stand_ins()
     if stand_ins:
         text = stand_ins.mask_text(text)
@@ -230,7 +231,26 @@ def extract(text: str, today: Optional[str] = None) -> JobFields:
 
     result = _validate_job_fields_payload(_call_ai_engine(_call))
     result = stand_ins.restore_fields(result) if stand_ins else result
-    return _check_work_date(result, text, today)
+    return _check_work_date(_apply_clear_values(result, clear), text, today)
+
+
+_CLEAR_FIELDS = ("payment_amount", "payment_unit", "start_time", "end_time", "payment_method")
+
+
+def _apply_clear_values(fields: JobFields, clear: dict) -> JobFields:
+    """Prefer what fixed code read clearly (simple_fields.py) over the AI."""
+    updates = {name: clear[name] for name in _CLEAR_FIELDS if name in clear}
+    if not updates:
+        return fields
+    current = fields.model_dump()
+    changed = [n for n, v in updates.items() if current[n] is not None and current[n] != v]
+    if changed:
+        logger.warning("ai_value_replaced fields=%s", ",".join(changed))
+    quotes = {**current["source_quotes"]}
+    for name in updates:
+        if name in clear.get("source_quotes", {}):
+            quotes[name] = clear["source_quotes"][name]
+    return JobFields.model_validate({**current, **updates, "source_quotes": quotes})
 
 
 def _check_work_date(fields: JobFields, text: str, today: Optional[str]) -> JobFields:
