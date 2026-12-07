@@ -55,6 +55,13 @@ OPENINGS = {
     "en": "Before I start, may I ask for a few details that haven't been mentioned yet:",
 }
 
+NOTHING_MISSING = {
+    "ms": "Terima kasih atas tawaran kerja ini. Butiran utama sudah lengkap. "
+    "Boleh sahkan terma ini sebelum saya mula?",
+    "en": "Thank you for offering me this job. The main details are all there. "
+    "Could you confirm these terms before I start?",
+}
+
 CLOSINGS = {
     "ms": "Terima kasih! Setelah saya ada maklumat ni, saya boleh sahkan terus.",
     "en": "Thank you! Once I have these details, I can confirm right away.",
@@ -83,6 +90,8 @@ def build_clarification(
     Only field labels and fixed phrases — no values are ever invented.
     """
     missing = compute_missing_fields(fields, required=required)
+    if not missing:
+        return NOTHING_MISSING[language]
     lines = [
         GREETINGS[language],
         "",

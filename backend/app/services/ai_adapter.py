@@ -32,7 +32,7 @@ to their deterministic templates).
 import logging
 import re
 import threading
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 from zoneinfo import ZoneInfo
 
@@ -40,6 +40,7 @@ from fastapi import HTTPException
 
 from app.core.config import get_settings
 from app.schemas.job import JobFields
+from app.services import relative_dates
 from app.services.masking import mask_contacts
 from app.services.pseudonymise import Pseudonymiser
 
@@ -228,7 +229,22 @@ def extract(text: str, today: Optional[str] = None) -> JobFields:
         return provider.extract_job_information(text, today)
 
     result = _validate_job_fields_payload(_call_ai_engine(_call))
-    return stand_ins.restore_fields(result) if stand_ins else result
+    result = stand_ins.restore_fields(result) if stand_ins else result
+    return _check_work_date(result, text, today)
+
+
+def _check_work_date(fields: JobFields, text: str, today: Optional[str]) -> JobFields:
+    """Correct the AI's date for clear phrases like 'Jumaat ni' (relative_dates.py)."""
+    if fields.work_date is None or not today:
+        return fields
+    quote = fields.source_quotes.get("work_date") or ""
+    correct = relative_dates.resolve(quote, date.fromisoformat(today)) or relative_dates.resolve(
+        text, date.fromisoformat(today)
+    )
+    if correct is None or correct == fields.work_date:
+        return fields
+    logger.warning("work_date_corrected")
+    return fields.model_copy(update={"work_date": correct})
 
 
 def extract_proposed_changes(
