@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000,http://localhost:5173"
     frontend_base_url: str = "http://localhost:5173"
     use_mock_ai: bool = True
+    # Send names and street addresses to the AI as stand-ins (pseudonymise.py).
+    # Set MASK_NAMES_FOR_AI=false in the host to switch it off.
+    mask_names_for_ai: bool = True
 
     # Fields the backend checks before an agreement is complete. This list is a
     # product decision about what the app asks the worker to fill in; it is not
