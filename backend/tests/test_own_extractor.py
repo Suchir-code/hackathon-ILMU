@@ -27,10 +27,40 @@ def test_nothing_is_guessed():
 def test_labelled_examples_have_no_wrong_values():
     scores, _, complete = evaluate()
     assert sum(scores["wrong"].values()) == 0
-    assert complete >= 7
+    assert complete >= 10
 
 
-def _extract(monkeypatch, own_first: bool, ai_answer: dict):
+def test_reads_business_benefits_duties_and_duration():
+    values = read(
+        "Faiz Events perlukan setup crew di Seremban, 4 jam, RM100 plus minyak ditanggung,"
+        " makan disediakan, pakai baju hitam, motor sendiri"
+    )
+    assert values["hiring_party"] == "Faiz Events"
+    assert values["benefits"] == "minyak ditanggung, makan disediakan"
+    assert values["responsibilities"] == "pakai baju hitam, motor sendiri"
+    assert values["working_duration"] == "4 hours"
+
+
+def test_signature_beats_business_name():
+    values = read("Crew untuk Faiz Events di Ipoh, RM90 - Kak Mira")
+    assert values["hiring_party"] == "Kak Mira"
+
+
+def test_hourly_rate_is_not_a_duration():
+    for text in ("Barista RM9 per hour", "Tuition RM45 sejam", "RM15/jam"):
+        assert "working_duration" not in read(text)
+
+
+def test_extras_fill_blanks_but_never_replace_the_ai(monkeypatch):
+    text = "Jumaat ni jaga booth kat Ipoh, 4 jam, RM85, makan disediakan, pakai baju hitam"
+    answer = {"benefits": "Makan tengah hari", "working_duration": None}
+    result, _ = _extract(monkeypatch, False, answer, text)
+    assert result.benefits == "Makan tengah hari"  # the AI's answer stays
+    assert result.working_duration == "4 hours"  # blank, so filled
+    assert result.responsibilities == "pakai baju hitam"
+
+
+def _extract(monkeypatch, own_first: bool, ai_answer: dict, text: str = ""):
     calls = []
 
     class _Provider:
@@ -45,7 +75,9 @@ def _extract(monkeypatch, own_first: bool, ai_answer: dict):
         patch.object(ai_adapter, "get_provider", return_value=_Provider()),
         patch.object(ai_adapter, "_call_ai_engine", side_effect=lambda fn: fn()),
     ):
-        result = ai_adapter.extract("Jumaat ni boleh jaga booth kat Ipoh? Upah RM85.", "2026-12-08")
+        result = ai_adapter.extract(
+            text or "Jumaat ni boleh jaga booth kat Ipoh? Upah RM85.", "2026-12-08"
+        )
     return result, calls
 
 

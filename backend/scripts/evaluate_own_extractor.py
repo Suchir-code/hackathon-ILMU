@@ -49,7 +49,8 @@ CASES = [
      {"job_title": "Photographer", "work_location": "UiTM Shah Alam", "start_time": "09:00",
       "end_time": "13:00", "payment_amount": "350.00", "payment_method": "bank_transfer"}),
     ("Cuci rumah lepas renovation di Cheras, 4 jam, upah RM80",
-     {"job_title": "Cuci rumah", "work_location": "Cheras", "payment_amount": "80.00"}),
+     {"job_title": "Cuci rumah", "work_location": "Cheras", "working_duration": "4 hours",
+      "payment_amount": "80.00"}),
     ("Event crew diperlukan Sabtu ni di Dewan Seri Kembangan, 8am-6pm, RM120",
      {"job_title": "Event crew", "work_location": "Dewan Seri Kembangan",
       "work_date": "2026-12-12", "start_time": "08:00", "end_time": "18:00",
@@ -61,11 +62,38 @@ CASES = [
     ("Cashier untuk kedai roti di Ipoh, 6 hari seminggu, RM1,800 sebulan",
      {"job_title": "Cashier", "work_location": "Ipoh", "payment_amount": "1800.00",
       "payment_unit": "month"}),
+    # Added later, written in different styles from the first set.
+    ("Faiz Events perlukan setup crew di Seremban Ahad ni, 7 pagi - 3 petang, RM100,"
+     " makan disediakan",
+     {"job_title": "Setup crew", "work_location": "Seremban", "hiring_party": "Faiz Events",
+      "work_date": "2026-12-13", "start_time": "07:00", "end_time": "15:00",
+      "payment_amount": "100.00", "benefits": "makan disediakan"}),
+    ("Kitchen helper needed at our cafe in Bangsar, 4 hours, RM60, wear black shirt",
+     {"job_title": "Kitchen helper", "work_location": "Bangsar", "working_duration": "4 hours",
+      "payment_amount": "60.00", "responsibilities": "wear black shirt"}),
+    ("Rider untuk Kedai Roti Ani, motor sendiri, RM80 sehari plus minyak ditanggung",
+     {"job_title": "Rider", "hiring_party": "Kedai Roti Ani", "payment_amount": "80.00",
+      "payment_unit": "day", "responsibilities": "motor sendiri",
+      "benefits": "minyak ditanggung"}),
+    ("salam, nk cari org tlg packing barang kat gudang Klang esok, 9pg-5ptg, rm75",
+     {"job_title": "Packing", "work_location": "Klang", "work_date": "2026-12-09",
+      "start_time": "09:00", "end_time": "17:00", "payment_amount": "75.00"}),
+    ("Can you MC our company dinner this Friday at Hilton KL? Budget RM500, bank transfer",
+     {"job_title": "MC", "work_location": "Hilton KL", "work_date": "2026-12-11",
+      "payment_amount": "500.00", "payment_method": "bank_transfer"}),
+    ("Perlukan tukang masak untuk kenduri Sabtu ini, bayaran RM250 tunai",
+     {"job_title": "Tukang masak", "work_date": "2026-12-12", "payment_amount": "250.00",
+      "payment_method": "cash"}),
+    ("Lifeguard at the condo pool weekends, RM15 sejam, EPF and SOCSO",
+     {"job_title": "Lifeguard", "payment_amount": "15.00", "payment_unit": "hour",
+      "benefits": "EPF, SOCSO"}),
+    ("Ada kerja part time minggu depan, nanti saya bagitau detail",
+     {}),
 ]
 
 FIELDS = ["job_title", "work_location", "hiring_party", "worker_name", "work_date",
-          "start_time", "end_time", "payment_amount", "payment_unit", "payment_method",
-          "payment_deadline"]  # fmt: skip
+          "start_time", "end_time", "working_duration", "payment_amount", "payment_unit",
+          "payment_method", "payment_deadline", "benefits", "responsibilities"]  # fmt: skip
 
 
 def _as_text(value) -> str:
