@@ -15,11 +15,27 @@ from functools import lru_cache
 from app.services.scam_data import LEGIT, SCAM
 
 # Only speak up when fairly sure, to avoid alarming workers over normal jobs.
-THRESHOLD = 0.9
+THRESHOLD = 0.7
 # Very short messages carry too little signal to judge.
 MIN_KNOWN_WORDS = 4
 
 _WORD = re.compile(r"[a-z]+|\d+")
+
+# Common Malaysian chat shorthand, so spelling does not hide a pattern.
+SHORT_FORMS = {
+    "x": "tak",
+    "sy": "saya",
+    "nk": "nak",
+    "utk": "untuk",
+    "dpt": "dapat",
+    "blh": "boleh",
+    "org": "orang",
+    "smpi": "sampai",
+    "pg": "pagi",
+    "ptg": "petang",
+    "yg": "yang",
+    "dgn": "dengan",
+}
 
 
 def _tokens(text: str) -> list[str]:
@@ -28,20 +44,30 @@ def _tokens(text: str) -> list[str]:
     for word in _WORD.findall(text.lower()):
         if word.isdigit():
             word = "<small>" if int(word) < 300 else "<large>"
+        else:
+            word = SHORT_FORMS.get(word, word)
         words.append(word)
     return words + [f"{a} {b}" for a, b in zip(words, words[1:], strict=False)]
 
 
-@lru_cache
-def _train() -> tuple[Counter, Counter, int]:
-    scam = Counter(t for text in SCAM for t in _tokens(text))
-    legit = Counter(t for text in LEGIT for t in _tokens(text))
+Model = tuple[Counter, Counter, int]
+
+
+def train(scam_texts: list[str], legit_texts: list[str]) -> Model:
+    """Count tokens per class."""
+    scam = Counter(t for text in scam_texts for t in _tokens(text))
+    legit = Counter(t for text in legit_texts for t in _tokens(text))
     return scam, legit, len(set(scam) | set(legit))
 
 
-def _weights(text: str) -> dict[str, float]:
+@lru_cache
+def _default_model() -> Model:
+    return train(SCAM, LEGIT)
+
+
+def _weights(text: str, model: Model | None = None) -> dict[str, float]:
     """Log-odds of each known token (positive points towards a scam)."""
-    scam, legit, vocabulary = _train()
+    scam, legit, vocabulary = model or _default_model()
     scam_total = sum(scam.values()) + vocabulary
     legit_total = sum(legit.values()) + vocabulary
     return {
@@ -51,9 +77,9 @@ def _weights(text: str) -> dict[str, float]:
     }
 
 
-def scam_probability(text: str) -> float:
+def scam_probability(text: str, model: Model | None = None) -> float:
     """0.0 to 1.0. Returns 0.0 when there is too little to judge."""
-    weights = _weights(text)
+    weights = _weights(text, model)
     if sum(1 for t in weights if " " not in t) < MIN_KNOWN_WORDS:
         return 0.0
     # Both classes get an equal prior. Clamp so exp() cannot overflow.
