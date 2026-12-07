@@ -13,6 +13,7 @@ rule is the same: never invent values.
 """
 
 import logging
+from collections import OrderedDict
 from typing import Optional
 
 from app.schemas.job import JobFields, compute_missing_fields
@@ -54,6 +55,10 @@ OPENINGS = {
     "ms": "Sebelum saya mula, boleh saya tanya beberapa butiran yang belum dinyatakan:",
     "en": "Before I start, may I ask for a few details that haven't been mentioned yet:",
 }
+
+# Clarification drafts already paid for, kept in memory (lost on restart).
+_DRAFTS: "OrderedDict[tuple, str]" = OrderedDict()
+_MAX_DRAFTS = 500
 
 NOTHING_MISSING = {
     "ms": "Terima kasih atas tawaran kerja ini. Butiran utama sudah lengkap. "
@@ -165,10 +170,21 @@ def build_message(
             ) from None
 
     # clarification: try the AI, fall back to the deterministic template.
+    if not missing:
+        return NOTHING_MISSING[language]
+    key = (fields.model_dump_json(), tuple(missing), language)
+    if key in _DRAFTS:
+        logger.info("ai_call_skipped reason=same_clarification")
+        _DRAFTS.move_to_end(key)
+        return _DRAFTS[key]
     try:
         from app.services.ai_adapter import generate_message
 
-        return generate_message(fields, missing, language, mode="clarification")
+        message = generate_message(fields, missing, language, mode="clarification")
+        _DRAFTS[key] = message
+        if len(_DRAFTS) > _MAX_DRAFTS:
+            _DRAFTS.popitem(last=False)
+        return message
     except Exception as exc:
         # Mock mode (no key) or an AI failure: use the template, still 200.
         logger.warning("clarification_ai_fallback type=%s", type(exc).__name__)

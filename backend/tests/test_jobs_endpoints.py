@@ -293,7 +293,11 @@ def test_analyse_ai_503_still_shows_scam_warnings(authed):
 def test_analyse_ai_422_is_not_swallowed(authed):
     from fastapi import HTTPException
 
-    with patch("app.services.job_pipeline.extract_job_information") as mock_extract:
+    with (
+        patch("app.services.job_pipeline.extract_job_information") as mock_extract,
+        patch("app.services.job_pipeline.jobs_repo") as mock_jobs,
+    ):
+        mock_jobs.find_same_text_extraction.return_value = None
         mock_extract.side_effect = HTTPException(status_code=422, detail="Bad input")
         r = client.post(
             "/api/v1/jobs/analyse",

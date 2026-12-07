@@ -46,6 +46,8 @@ depend on it. See [docs/integrations.md](docs/integrations.md).
 - **Developed with ILMUcode** (ILMU-GLM-5.3): the backend and AI engine were written and refactored with ILMUcode.
 - **Powered by the ILMU API** (ilmu-mini-v3.3): the live app uses ILMU to extract job details from Malay, English and Manglish chats, understand which terms a later message proposes to change, and draft clarification and negotiation messages.
 
+To save ILMU credit, the app skips the AI when the answer is already known or cannot change: the same message analysed again by the same worker on the same day, the same clarification requested again, and replies such as "ok see you" that mention no term.
+
 ## Privacy and safety
 
 - Personal identifiers such as IC and bank account numbers are masked before text is stored or sent to the AI.

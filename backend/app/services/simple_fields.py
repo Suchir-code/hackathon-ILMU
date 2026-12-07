@@ -104,6 +104,25 @@ def _method(text: str) -> tuple[Optional[str], Optional[re.Match]]:
     return found[0] if len(found) == 1 else (None, None)
 
 
+# Words a message needs before it can propose a change to the agreed terms.
+_TERM_WORDS = re.compile(
+    r"\b(?:tukar|ubah|change|jadi|instead|tambah|kurang|add|extra|lebih|less|more|lewat|awal"
+    r"|late|early|cancel|batal|postpone|tangguh|pindah|move|bayar|upah|gaji|pay|salary|rate|rm"
+    r"|lokasi|location|tempat|venue|alamat|address|tarikh|date|hari|day|jam|hour|pukul|masa"
+    r"|time|shift|mula|start|habis|tamat|end|finish|sampai|until|till|kerja|work|job|tugas|task"
+    r"|bawa|bring|pakai|wear|makan|meal|transport|minyak|elaun|allowance|cash|transfer|esok"
+    r"|lusa|tomorrow|today|week|minggu|bulan|month|pagi|petang|malam|am|pm|"
+    + "|".join(relative_dates._DAYS)
+    + r")",
+    re.I,
+)
+
+
+def may_change_terms(text: str) -> bool:
+    """False only for replies like "ok see you" that cannot alter any term."""
+    return bool(re.search(r"\d", text) or _TERM_WORDS.search(text))
+
+
 def read(text: str, today: Optional[date] = None) -> dict:
     """JobFields values (and their quotes) that the text states clearly."""
     values: dict = {}
