@@ -41,7 +41,7 @@ depend on it. See [docs/integrations.md](docs/integrations.md).
 
 ## Built with ILMU
 
-- **Developed with ILMUcode** (ILMU-GLM-5.3): the backend and AI engine were written and refactored with ILMUcode.
+- **Developed with ILMUcode** (ILMU-GLM-5.3) **and other AI coding tools**: the team used ILMUcode alongside other AI coding assistants to write, refactor and test the code. Commits made with another assistant are labelled as such in the git history.
 - **Powered by the ILMU API** (ilmu-mini-v3.3): ILMU reads every new job message in the live app.
 
 **ILMU does the understanding.** These are the parts that need a model that knows how Malaysians
