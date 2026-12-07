@@ -29,7 +29,6 @@ def test_extraction_sends_masked_text_to_the_ai(monkeypatch):
     with (
         patch.object(ai_adapter, "get_provider", return_value=_Provider()),
         patch.object(ai_adapter, "_call_ai_engine", side_effect=lambda fn: fn()),
-        patch.object(ai_adapter, "_validate_job_fields_payload", side_effect=lambda r: r),
     ):
         ai_adapter.extract("Jaga booth RM85, call 012-345 6789 or ali@mail.com")
 
