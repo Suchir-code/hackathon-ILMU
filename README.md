@@ -36,19 +36,40 @@ The backend runs on a free instance, so the first request after a quiet period c
 
 <!-- Screenshots: add docs/screenshots/extraction.png, change-detection.png, scam-warning.png and reference them here. -->
 
-ILMU extracts job details from messages, understands which terms a later message proposes to change, and drafts clarification and negotiation messages. Warning-sign rules, missing-field checks and the change comparison itself (old vs new values, money maths) are deterministic code. If the AI is unavailable, clarification falls back to a fixed template.
-
 WhatsApp: the webhook is built, but the web app is the supported way to use Dah Janji and does not
 depend on it. See [docs/integrations.md](docs/integrations.md).
 
 ## Built with ILMU
 
 - **Developed with ILMUcode** (ILMU-GLM-5.3): the backend and AI engine were written and refactored with ILMUcode.
-- **Powered by the ILMU API** (ilmu-mini-v3.3): the live app uses ILMU to extract job details from Malay, English and Manglish chats, understand which terms a later message proposes to change, and draft clarification and negotiation messages.
+- **Powered by the ILMU API** (ilmu-mini-v3.3): ILMU reads every new job message in the live app.
 
-**Our own models run beside ILMU.** A scam-message classifier and a job-detail tagger (job title, place, hiring business) were written and trained by us and run on our own server, together with rules that read pay, hours and dates. They handle what they can confidently, so less text depends on the AI. See [docs/own-extractor.md](docs/own-extractor.md) and [docs/scam-model.md](docs/scam-model.md).
+**ILMU does the understanding.** These are the parts that need a model that knows how Malaysians
+write:
 
-To save ILMU credit, the app skips the AI when the answer is already known or cannot change: the same message analysed again by the same worker on the same day, the same clarification requested again, and replies such as "ok see you" that mention no term.
+| ILMU's job | Example |
+|---|---|
+| Read job details from Malay, English, Manglish and chat shorthand | "Mak cik nak minta tolong masak untuk tahlil Jumaat ni kat rumah, RM150" |
+| Understand what a later message really changes | "Kerja sampai 8 malam ya, bayaran sama" means more hours for the same pay |
+| Write polite clarification and negotiation messages in Malay or English | Asking a hirer for the missing payment date without sounding rude |
+
+**Our own code makes ILMU's answers safe to rely on:**
+
+- **Double-checks the numbers.** Pay, hours and clear dates are also read by our own rules, and
+  those values are kept, so a worker's money never depends on a single reading.
+- **Hides private details before ILMU sees the text**: IC and bank numbers, phones, emails, names
+  and addresses (see Privacy and safety).
+- **Adds a second opinion.** Our own scam model, and a small job-detail tagger we trained to fill
+  any detail ILMU leaves blank. Both run on our server. See [docs/scam-model.md](docs/scam-model.md)
+  and [docs/own-extractor.md](docs/own-extractor.md).
+- **Keeps working if ILMU is unreachable**: warning signs and the details our code can read are
+  still shown, and clarification falls back to a fixed template.
+- **Doesn't ask ILMU the same question twice**: the same message analysed again on the same day,
+  the same clarification, or a reply like "ok see you" that changes no term, so ILMU's capacity
+  goes to new messages.
+
+The change comparison itself (old vs new values, hours and money maths), missing-field checks and
+warning-sign rules are deterministic code.
 
 ## Privacy and safety
 

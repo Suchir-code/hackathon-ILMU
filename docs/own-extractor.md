@@ -20,11 +20,14 @@ hiring business (see below).
 
 ## How it is used
 
+ILMU reads every new message. This reader runs beside it as a check, not a replacement:
+
 - Pay, hours and clear dates **override** the AI. Everything else (title, place, names,
   business, benefits, duties, duration) only **fills blanks** the AI left.
 - When ILMU is unavailable, the user still gets what our reader found.
-- With `OWN_EXTRACTOR_FIRST=true` in Render, ILMU is **skipped** when our reader finds the title,
-  place, pay and a date or time. Off by default.
+- `OWN_EXTRACTOR_FIRST=true` would skip ILMU when our reader finds the title, place, pay and a
+  date or time. It is **off**, and we keep it off: ILMU understands wording our rules and tagger
+  miss, such as "masak untuk tahlil" or "Klang ke Penang".
 
 ## Score
 
