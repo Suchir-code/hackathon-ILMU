@@ -23,9 +23,13 @@ services:
         sync: false # the Vercel URL, e.g. https://dahjanji.vercel.app
       - key: FRONTEND_BASE_URL
         sync: false
+      # Real ILMU inference. USE_MOCK_AI=false makes the backend fail closed (503)
+      # if the provider or key is missing, instead of returning mock data.
       - key: USE_MOCK_AI
-        value: "true"
-      - key: ILMU_API_KEY
+        value: "false"
+      - key: AI_ENGINE_PROVIDER
+        value: ilmu
+      - key: AI_ENGINE_ILMU_API_KEY
         sync: false
       - key: WHATSAPP_TOKEN
         sync: false
