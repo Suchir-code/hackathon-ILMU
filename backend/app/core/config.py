@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     # Send names and street addresses to the AI as stand-ins (pseudonymise.py).
     # Set MASK_NAMES_FOR_AI=false in the host to switch it off.
     mask_names_for_ai: bool = True
+    # Skip the AI when our own rule-based reader finds the title, place, pay
+    # and date or time (own_extractor.py). Off unless OWN_EXTRACTOR_FIRST=true.
+    own_extractor_first: bool = False
 
     # Fields the backend checks before an agreement is complete. This list is a
     # product decision about what the app asks the worker to fill in; it is not
