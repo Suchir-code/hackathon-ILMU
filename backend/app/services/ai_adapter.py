@@ -24,6 +24,7 @@ Error mapping (extract):
 """
 
 import logging
+import re
 import threading
 from datetime import datetime
 from typing import Optional
@@ -117,6 +118,13 @@ def _map_ai_error(exc: Exception) -> HTTPException:
         return HTTPException(status_code=503, detail=SERVICE_UNAVAILABLE_DETAIL)
     if isinstance(exc, InvalidInputError):
         return HTTPException(status_code=422, detail=str(exc) or "Invalid input for AI extraction.")
+    # Log the type and any upstream HTTP status only, never the message itself.
+    status = re.search(r"HTTP (\d{3})", str(exc))
+    logger.warning(
+        "ai_provider_error type=%s upstream_status=%s",
+        type(exc).__name__,
+        status.group(1) if status else "none",
+    )
     return HTTPException(status_code=503, detail=SERVICE_UNAVAILABLE_DETAIL)
 
 
