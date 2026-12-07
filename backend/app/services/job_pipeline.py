@@ -4,8 +4,8 @@
 Order is load-bearing:
   1. mask_sensitive() — only masked text is stored or extracted
   2. extract_job_information() — if the AI fails, nothing is saved, unless
-     our own checks found warning signs: those are still shown, with empty
-     job details (never guessed ones)
+     our own code can still read something: warning signs, or details stated
+     clearly (pay, hours, date, payment method). Nothing is ever guessed.
   3. compute_missing_fields()
   4. assess_risk() on the masked text
   5. persist job_submissions + risk_assessments
@@ -15,6 +15,7 @@ source_type must be one of the job_submissions check values
 """
 
 import logging
+from datetime import date
 from typing import Optional
 from uuid import UUID
 
@@ -23,9 +24,10 @@ from fastapi import HTTPException
 from app.repositories import jobs as jobs_repo
 from app.repositories import risk as risk_repo
 from app.schemas.job import JobFields, RiskAssessment, compute_missing_fields
+from app.services import simple_fields
 from app.services.ai_adapter import today_kuala_lumpur
 from app.services.extract import extract_job_information
-from app.services.masking import mask_sensitive
+from app.services.masking import mask_contacts, mask_sensitive
 from app.services.risk import assess_risk
 
 logger = logging.getLogger("dahjanji.pipeline")
@@ -58,7 +60,7 @@ def analyse_and_store(
     app.services.job_pipeline.extract_job_information.
 
     Raises HTTPException (422/503/502) from the AI adapter when extraction
-    fails and no warning signs were found; nothing is saved in that case.
+    fails and our own code could read nothing; nothing is saved in that case.
     """
     if source_type not in VALID_SOURCE_TYPES:
         raise ValueError(f"Invalid source_type: {source_type}")
@@ -74,10 +76,12 @@ def analyse_and_store(
         # Our warning-sign checks do not need the AI. If they fire, a scam
         # warning matters more than the missing details, so still show it.
         risk = assess_risk(masked)
-        if exc.status_code not in (502, 503) or not risk.indicators:
+        today = date.fromisoformat(today_kuala_lumpur())
+        clear = simple_fields.read(mask_contacts(masked), today)
+        if exc.status_code not in (502, 503) or not (risk.indicators or clear):
             raise
         logger.warning("job_saved_without_ai status=%s", exc.status_code)
-        fields = JobFields()
+        fields = JobFields.model_validate(clear)
         processing_status = "failed"
     missing = compute_missing_fields(fields)
 

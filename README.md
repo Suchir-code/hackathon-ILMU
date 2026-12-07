@@ -53,13 +53,13 @@ depend on it. See [docs/integrations.md](docs/integrations.md).
 - Names and street addresses are sent to the AI as stand-ins (for example "Encik PERSON_A") and swapped back in its answer. Detection is rule-based, so some names, such as a bare first name, can still reach the AI.
 - Supabase row-level security and backend user checks keep each worker's agreements private.
 - Confirmed agreement versions are locked; changes create a new version that needs confirmation again.
-- If the AI is unavailable, the app returns a clear error instead of made-up results.
+- If the AI is unavailable, the app still shows warning signs and the details our own code can read clearly (pay, hours, simple dates, payment method), and leaves the rest blank. With nothing readable it returns a clear error. Nothing is made up.
 - Legal information shows only content verified against official sources, with a general-information disclaimer.
 
 ## Quality
 
 - About 500 automated tests across the backend and AI engine, all runnable offline without real keys.
-- The AI is never trusted for numbers: comparisons and money maths are deterministic code.
+- The AI is never trusted for numbers: pay, working hours and simple dates stated clearly in a message are read by our own code and override the AI; comparisons and money maths are deterministic code.
 
 ## Repository
 
