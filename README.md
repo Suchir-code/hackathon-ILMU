@@ -13,7 +13,7 @@ The Gig Workers Act 2025 (Act 872) came into force on 31 March 2026, and KESUMA 
 
 | | Link |
 |---|---|
-| Web app | https://dahjanji.vercel.app |
+| Web app | https://hackathon-ilmu.vercel.app |
 | Demo video | _coming soon_ |
 | API docs | https://dahjanji-backend.onrender.com/docs |
 | Health check | https://dahjanji-backend.onrender.com/api/v1/health |
