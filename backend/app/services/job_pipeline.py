@@ -15,6 +15,7 @@ source_type must be one of the job_submissions check values
 """
 
 import logging
+import re
 from datetime import date, datetime
 from typing import Optional
 from uuid import UUID
@@ -34,6 +35,19 @@ from app.services.risk import assess_risk
 logger = logging.getLogger("dahjanji.pipeline")
 
 VALID_SOURCE_TYPES = ("text", "image", "audio", "whatsapp")
+
+# A short text with nothing readable (e.g. "ok boss", "Nanti I bayar") is not a
+# job offer. Say so plainly instead of blaming the AI.
+SHORT_TEXT_WORDS = 6
+TOO_SHORT_DETAIL = (
+    "Mesej ini terlalu pendek untuk dibaca sebagai tawaran kerja. Tampal mesej penuh "
+    "daripada majikan, contohnya kerja, tarikh dan bayaran. (This message is too short "
+    "to read as a job offer. Paste the full message from the hirer.)"
+)
+
+
+def _is_short(text: str) -> bool:
+    return len(re.findall(r"\w+", text)) < SHORT_TEXT_WORDS
 
 
 def _extract_with_today(text: str) -> JobFields:
@@ -100,7 +114,11 @@ def analyse_and_store(
         risk = assess_risk(masked)
         today = date.fromisoformat(today_kuala_lumpur())
         clear = own_extractor.read(mask_contacts(masked), today)
-        if exc.status_code not in (502, 503) or not (risk.indicators or clear):
+        nothing_readable = not (risk.indicators or clear)
+        if exc.status_code in (502, 503) and nothing_readable and _is_short(masked):
+            logger.info("analyse_rejected reason=too_short")
+            raise HTTPException(status_code=422, detail=TOO_SHORT_DETAIL) from None
+        if exc.status_code not in (502, 503) or nothing_readable:
             raise
         logger.warning("job_saved_without_ai status=%s", exc.status_code)
         fields = JobFields.model_validate(clear)
