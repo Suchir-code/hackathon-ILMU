@@ -266,6 +266,44 @@ def test_analyse_ai_503_saves_nothing(authed):
     mock_risk.create_assessment.assert_not_called()
 
 
+def test_analyse_short_non_job_text_says_too_short(authed):
+    """'Nanti I bayar' is not a job offer: say so (422), don't blame the AI."""
+    from fastapi import HTTPException
+
+    from app.services.job_pipeline import TOO_SHORT_DETAIL
+
+    for text, ai_status in (("Nanti I bayar", 503), ("ok boss", 502), ("hello", 503)):
+        with (
+            patch("app.services.job_pipeline.extract_job_information") as mock_extract,
+            patch("app.services.job_pipeline.jobs_repo") as mock_jobs,
+            patch("app.services.job_pipeline.risk_repo"),
+        ):
+            mock_extract.side_effect = HTTPException(status_code=ai_status, detail="x")
+            mock_jobs.find_same_text_extraction.return_value = None
+            r = client.post("/api/v1/jobs/analyse", json={"text": text}, headers=_auth_header())
+        assert r.status_code == 422, text
+        assert r.json() == {"detail": TOO_SHORT_DETAIL}
+        mock_jobs.create_submission.assert_not_called()
+
+
+def test_analyse_short_text_with_pay_is_still_read(authed):
+    """A short text our code can read is kept, not rejected as too short."""
+    from fastapi import HTTPException
+
+    with (
+        patch("app.services.job_pipeline.extract_job_information") as mock_extract,
+        patch("app.services.job_pipeline.jobs_repo") as mock_jobs,
+        patch("app.services.job_pipeline.risk_repo"),
+    ):
+        mock_extract.side_effect = HTTPException(status_code=503, detail="x")
+        mock_jobs.find_same_text_extraction.return_value = None
+        mock_jobs.create_submission.return_value = {"id": str(uuid.uuid4())}
+        r = client.post("/api/v1/jobs/analyse", json={"text": "Jaga booth RM80"},
+                        headers=_auth_header())  # fmt: skip
+    assert r.status_code == 200
+    assert r.json()["fields"]["payment_amount"] == "80.00"
+
+
 def test_analyse_ai_503_still_shows_scam_warnings(authed):
     """Our own warning checks do not need the AI, so they still reach the user."""
     from fastapi import HTTPException
